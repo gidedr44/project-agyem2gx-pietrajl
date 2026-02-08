@@ -340,12 +340,20 @@ class Evaluator
     left_val = node.left.visit(self) # get the left subtree, visit it, run eval
     right_val = node.right.visit(self) # get the right subtree, visit it, run eval
 
+    unless left_val.numeric? && right_val.numeric?
+      raise ">= can only work with numeric values"
+    end
+
     Boolean_Primitive.new(left_val.raw_value >= right_val.raw_value)
   end
 
   def visit_greater_than(node)
     left_val = node.left.visit(self) # get the left subtree, visit it, run eval
     right_val = node.right.visit(self) # get the right subtree, visit it, run eval
+
+    unless left_val.numeric? && right_val.numeric?
+      raise "> can only work with numeric values"
+    end
 
     Boolean_Primitive.new(left_val.raw_value > right_val.raw_value)
   end
@@ -354,12 +362,20 @@ class Evaluator
     left_val = node.left.visit(self) # get the left subtree, visit it, run eval
     right_val = node.right.visit(self) # get the right subtree, visit it, run eval
 
+    unless left_val.numeric? && right_val.numeric?
+      raise "<= can only work with numeric values"
+    end
+
     Boolean_Primitive.new(left_val.raw_value <= right_val.raw_value)
   end
 
   def visit_less_than(node)
     left_val = node.left.visit(self) # get the left subtree, visit it, run eval
     right_val = node.right.visit(self) # get the right subtree, visit it, run eval
+
+    unless left_val.numeric? && right_val.numeric?
+      raise "< can only work with numeric values"
+    end
 
     Boolean_Primitive.new(left_val.raw_value < right_val.raw_value)
   end

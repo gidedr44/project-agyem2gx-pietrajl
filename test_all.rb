@@ -43,306 +43,252 @@ require_relative 'statements/Print'
 
 require_relative 'variable references/Variable'
 
-# Initialize runtime and visitors
+def test_and_print(name, ast, eval, trans)
+  puts "\n" + "=" * 60
+  puts "#{name}"
+  puts "=" * 60
+  
+  puts "\nTranslation:"
+  begin
+    translation = ast.visit(trans)
+    puts "  #{translation}"
+  rescue => e
+    puts "  ERROR in translation: #{e.message}"
+  end
+  
+  puts "\nEvaluation:"
+  begin
+    result = ast.visit(eval)
+    puts "  Result: #{result.raw_value}"
+    puts "  Type: #{result.class}"
+  rescue => e
+    puts "  ERROR in evaluation: #{e.message}"
+  end
+end
+
+# Initialize
 runtime = Runtime.new
 eval = Evaluator.new(runtime)
 trans = Translator.new
 
-def test_operation(name, node, eval, trans)
-  puts "\n=== Testing #{name} ==="
-  
-  # Translate
-  begin
-    translation = node.visit(trans)
-    puts "Translation: #{translation}"
-  rescue => e
-    puts "Translation ERROR: #{e.message}"
-  end
-  
-  # Evaluate
-  begin
-    result = node.visit(eval)
-    puts "Evaluation: #{result.raw_value} (type: #{result.class})"
-  rescue => e
-    puts "Evaluation ERROR: #{e.message}"
-  end
-end
+# ============================================
+# PART 1: SINGLE EXPRESSIONS
+# ============================================
 
-puts "=" * 60
-puts "COMPREHENSIVE AST NODE TESTING"
+puts "\nPART 1: SINGLE EXPRESSIONS"
 puts "=" * 60
 
-
-# 1. PRIMITIVES TEST
-
-puts "\n" + "=" * 60
-puts "1. TESTING PRIMITIVES"
-puts "=" * 60
-
-test_operation("Integer", Int_Primitive.new(42), eval, trans)
-test_operation("Float", Float_Primitive.new(3.14), eval, trans)
-test_operation("Boolean true", Boolean_Primitive.new(true), eval, trans)
-test_operation("Boolean false", Boolean_Primitive.new(false), eval, trans)
-test_operation("String", String_Primitive.new("hello"), eval, trans)
-test_operation("Null", Null_Primitive.new, eval, trans)
-
-
-# 2. ARITHMETIC OPERATIONS TEST
-
-puts "\n" + "=" * 60
-puts "2. TESTING ARITHMETIC OPERATIONS"
-puts "=" * 60
-
-# Addition
-add_node = Add.new(Int_Primitive.new(5), Int_Primitive.new(3))
-test_operation("Addition (int + int)", add_node, eval, trans)
-
-add_float_node = Add.new(Float_Primitive.new(2.5), Int_Primitive.new(3))
-test_operation("Addition (float + int)", add_float_node, eval, trans)
-
-# Subtraction
-sub_node = Subtract.new(Int_Primitive.new(10), Int_Primitive.new(4))
-test_operation("Subtraction", sub_node, eval, trans)
-
-# Multiplication
-mul_node = Multiply.new(Int_Primitive.new(6), Int_Primitive.new(7))
-test_operation("Multiplication", mul_node, eval, trans)
-
-# Division
-div_node = Divide.new(Int_Primitive.new(15), Int_Primitive.new(3))
-test_operation("Division", div_node, eval, trans)
-
-# Modulo
-mod_node = Modulo.new(Int_Primitive.new(17), Int_Primitive.new(5))
-test_operation("Modulo", mod_node, eval, trans)
-
-# Exponentiation
-exp_node = Exponentiate.new(Int_Primitive.new(2), Int_Primitive.new(8))
-test_operation("Exponentiation", exp_node, eval, trans)
-
-# Negation (unary)
-neg_node = Negate.new(Int_Primitive.new(7))
-test_operation("Negation", neg_node, eval, trans)
-
-# Complex expression: (5 + 3) * (10 - 2)
-complex_arith = Multiply.new(
-  Add.new(Int_Primitive.new(5), Int_Primitive.new(3)),
-  Subtract.new(Int_Primitive.new(10), Int_Primitive.new(2))
+# 1. Arithmetic: (7 * 4 + 3) % 12
+ast1 = Modulo.new(
+  Add.new(
+    Multiply.new(Int_Primitive.new(7), Int_Primitive.new(4)),
+    Int_Primitive.new(3)
+  ),
+  Int_Primitive.new(12)
 )
-test_operation("Complex Arithmetic: (5+3)*(10-2)", complex_arith, eval, trans)
+test_and_print("AST: (7 * 4 + 3) % 12", ast1, eval, trans)
 
-
-# 3. BITWISE OPERATIONS TEST
-
-puts "\n" + "=" * 60
-puts "3. TESTING BITWISE OPERATIONS"
-puts "=" * 60
-
-# Bitwise AND
-b_and_node = BitwiseAnd.new(Int_Primitive.new(5), Int_Primitive.new(3))
-test_operation("Bitwise AND (5 & 3)", b_and_node, eval, trans)
-
-# Bitwise OR
-b_or_node = BitwiseOr.new(Int_Primitive.new(5), Int_Primitive.new(3))
-test_operation("Bitwise OR (5 | 3)", b_or_node, eval, trans)
-
-# Bitwise XOR
-b_xor_node = BitwiseXor.new(Int_Primitive.new(5), Int_Primitive.new(3))
-test_operation("Bitwise XOR (5 ^ 3)", b_xor_node, eval, trans)
-
-# Bitwise NOT
-b_not_node = BitwiseNot.new(Int_Primitive.new(5))
-test_operation("Bitwise NOT (~5)", b_not_node, eval, trans)
-
-# Left Shift
-lshift_node = LeftShift.new(Int_Primitive.new(1), Int_Primitive.new(3))
-test_operation("Left Shift (1 << 3)", lshift_node, eval, trans)
-
-# Right Shift
-rshift_node = RightShift.new(Int_Primitive.new(8), Int_Primitive.new(2))
-test_operation("Right Shift (8 >> 2)", rshift_node, eval, trans)
-
-
-# 4. LOGICAL OPERATIONS TEST
-
-puts "\n" + "=" * 60
-puts "4. TESTING LOGICAL OPERATIONS"
-puts "=" * 60
-
-# Logical AND
-and_node = And.new(Boolean_Primitive.new(true), Boolean_Primitive.new(false))
-test_operation("Logical AND (true && false)", and_node, eval, trans)
-
-# Logical OR
-or_node = Or.new(Boolean_Primitive.new(true), Boolean_Primitive.new(false))
-test_operation("Logical OR (true || false)", or_node, eval, trans)
-
-# Logical NOT
-not_node = Not.new(Boolean_Primitive.new(true))
-test_operation("Logical NOT (!true)", not_node, eval, trans)
-
-
-# 5. RELATIONAL OPERATIONS TEST
-
-puts "\n" + "=" * 60
-puts "5. TESTING RELATIONAL OPERATIONS"
-puts "=" * 60
-
-# Equals
-eq_node = Equals.new(Int_Primitive.new(5), Int_Primitive.new(5))
-test_operation("Equals (5 == 5)", eq_node, eval, trans)
-
-# Not Equals
-neq_node = NotEquals.new(Int_Primitive.new(5), Int_Primitive.new(3))
-test_operation("Not Equals (5 != 3)", neq_node, eval, trans)
-
-# Less Than
-lt_node = LessThan.new(Int_Primitive.new(3), Int_Primitive.new(5))
-test_operation("Less Than (3 < 5)", lt_node, eval, trans)
-
-# Less Than or Equal
-lte_node = LessThanOrEqual.new(Int_Primitive.new(5), Int_Primitive.new(5))
-test_operation("Less Than or Equal (5 <= 5)", lte_node, eval, trans)
-
-# Greater Than
-gt_node = GreaterThan.new(Int_Primitive.new(10), Int_Primitive.new(5))
-test_operation("Greater Than (10 > 5)", gt_node, eval, trans)
-
-# Greater Than or Equal
-gte_node = GreaterThanOrEqual.new(Int_Primitive.new(5), Int_Primitive.new(5))
-test_operation("Greater Than or Equal (5 >= 5)", gte_node, eval, trans)
-
-
-# 6. CASTING OPERATIONS TEST
-
-puts "\n" + "=" * 60
-puts "6. TESTING CASTING OPERATIONS"
-puts "=" * 60
-
-# Float to Int
-f2i_node = FloatToInt.new(Float_Primitive.new(3.99))
-test_operation("Float to Int (3.99 -> 3)", f2i_node, eval, trans)
-
-# Int to Float
-i2f_node = IntToFloat.new(Int_Primitive.new(42))
-test_operation("Int to Float (42 -> 42.0)", i2f_node, eval, trans)
-
-
-# 7. ERROR HANDLING TEST (Type Mismatches)
-
-puts "\n" + "=" * 60
-puts "7. TESTING ERROR HANDLING"
-puts "=" * 60
-
-puts "\n--- Testing Invalid Operations ---"
-
-# Adding boolean + number (should error)
-begin
-  bad_add = Add.new(Boolean_Primitive.new(true), Int_Primitive.new(5))
-  result = bad_add.visit(eval)
-  puts "UNEXPECTED: Boolean + Int should error but got: #{result}"
-rescue => e
-  puts " Correctly caught error: #{e.message}"
-end
-
-# Bitwise operation with float (should error)
-begin
-  bad_bitwise = BitwiseAnd.new(Float_Primitive.new(3.14), Int_Primitive.new(5))
-  result = bad_bitwise.visit(eval)
-  puts "UNEXPECTED: Float & Int should error but got: #{result}"
-rescue => e
-  puts " Correctly caught error: #{e.message}"
-end
-
-# Logical operation with number (should error)
-begin
-  bad_logic = And.new(Int_Primitive.new(1), Boolean_Primitive.new(true))
-  result = bad_logic.visit(eval)
-  puts "UNEXPECTED: Int && Boolean should error but got: #{result}"
-rescue => e
-  puts " Correctly caught error: #{e.message}"
-end
-
-# Division by zero (should error)
-begin
-  bad_div = Divide.new(Int_Primitive.new(5), Int_Primitive.new(0))
-  result = bad_div.visit(eval)
-  puts "UNEXPECTED: Division by zero should error but got: #{result}"
-rescue => e
-  puts " Correctly caught error: #{e.message}"
-end
-
-
-# 8. COMPLEX EXPRESSIONS TEST
-
-puts "\n" + "=" * 60
-puts "8. TESTING COMPLEX EXPRESSIONS"
-puts "=" * 60
-
-# Mixed types: (5 + 3.2) * 2
-mixed_node = Multiply.new(
-  Add.new(Int_Primitive.new(5), Float_Primitive.new(3.2)),
-  Int_Primitive.new(2)
+# 2. Arithmetic negation and rvalues: a * b
+ast2 = Multiply.new(
+  Variable.new("a"),
+  Variable.new("b")
 )
-test_operation("Mixed types: (5 + 3.2) * 2", mixed_node, eval, trans)
+test_and_print("AST: a * b (with runtime values)", ast2, eval, trans)
 
-# Combined logical and relational: (5 > 3) && (2 < 4)
-combined_node = And.new(
-  GreaterThan.new(Int_Primitive.new(5), Int_Primitive.new(3)),
-  LessThan.new(Int_Primitive.new(2), Int_Primitive.new(4))
+# First set runtime values for a and b
+runtime.set("a", Int_Primitive.new(5))
+runtime.set("b", Int_Primitive.new(3))
+ast2_with_vals = Multiply.new(
+  Variable.new("a"),
+  Variable.new("b")
 )
-test_operation("Combined: (5 > 3) && (2 < 4)", combined_node, eval, trans)
+test_and_print("AST: a * b (a=5, b=3 in runtime)", ast2_with_vals, eval, trans)
 
-# Nested casting: float -> int -> float
-nested_cast = IntToFloat.new(
-  FloatToInt.new(
-    Float_Primitive.new(7.89)
+# 3. Rvalue lookup and shift: i << 3
+runtime.set("i", Int_Primitive.new(4))
+ast3 = LeftShift.new(
+  Variable.new("i"),
+  Int_Primitive.new(3)
+)
+test_and_print("AST: i << 3 (i=4 in runtime)", ast3, eval, trans)
+
+# 4. Rvalue lookup and comparison: j == j + 0
+runtime.set("j", Int_Primitive.new(7))
+ast4 = Equals.new(
+  Variable.new("j"),
+  Add.new(Variable.new("j"), Int_Primitive.new(0))
+)
+test_and_print("AST: j == j + 0 (j=7 in runtime)", ast4, eval, trans)
+
+# 5. Logic and comparison: !(3.3 > 3.2)
+ast5 = Not.new(
+  GreaterThan.new(
+    Float_Primitive.new(3.3),
+    Float_Primitive.new(3.2)
   )
 )
-test_operation("Nested casting: 7.89 -> int -> float", nested_cast, eval, trans)
+test_and_print("AST: !(3.3 > 3.2)", ast5, eval, trans)
 
+# 6. Double negation: --(6 * 8)
+ast6 = Negate.new(
+  Negate.new(
+    Multiply.new(Int_Primitive.new(6), Int_Primitive.new(8))
+  )
+)
+test_and_print("AST: --(6 * 8)", ast6, eval, trans)
 
-# SUMMARY
+# 7. Bitwise operations: ~5 | ~8
+ast7 = BitwiseOr.new(
+  BitwiseNot.new(Int_Primitive.new(5)),
+  BitwiseNot.new(Int_Primitive.new(8))
+)
+test_and_print("AST: ~5 | ~8", ast7, eval, trans)
 
-puts "\n" + "=" * 60
-puts "TESTING COMPLETE!"
+# 8. Casting: float(7) / 2
+ast8 = Divide.new(
+  IntToFloat.new(Int_Primitive.new(7)),
+  Int_Primitive.new(2)
+)
+test_and_print("AST: float(7) / 2", ast8, eval, trans)
+
+# 9. Assignment: n = 9 & 3
+ast9 = Assignment.new(
+  BitwiseAnd.new(Int_Primitive.new(9), Int_Primitive.new(3)),
+  "n"
+)
+test_and_print("AST: n = 9 & 3", ast9, eval, trans)
+
+# ============================================
+# PART 2: TYPE ERROR EXAMPLES
+# ============================================
+
+puts "\n\nPART 2: TYPE ERROR EXAMPLES (SHOULD FAIL)"
 puts "=" * 60
 
-# Clear runtime for final test
+# 1. 7.5 << 2 (float left shift)
+type_error1 = LeftShift.new(
+  Float_Primitive.new(7.5),
+  Int_Primitive.new(2)
+)
+test_and_print("TYPE ERROR: 7.5 << 2", type_error1, eval, trans)
+
+# 2. true >= 10 (boolean comparison)
+type_error2 = GreaterThanOrEqual.new(
+  Boolean_Primitive.new(true),
+  Int_Primitive.new(10)
+)
+test_and_print("TYPE ERROR: true >= 10", type_error2, eval, trans)
+
+# 3. "fooo" / 3 (string division)
+type_error3 = Divide.new(
+  String_Primitive.new("fooo"),
+  Int_Primitive.new(3)
+)
+test_and_print("TYPE ERROR: \"fooo\" / 3", type_error3, eval, trans)
+
+# Additional type errors of our own
+puts "\nAdditional Type Errors:"
+
+# 4. Boolean bitwise operation
+type_error4 = BitwiseAnd.new(
+  Boolean_Primitive.new(true),
+  Int_Primitive.new(5)
+)
+test_and_print("TYPE ERROR: true & 5", type_error4, eval, trans)
+
+# 5. String addition with number
+type_error5 = Add.new(
+  String_Primitive.new("hello"),
+  Int_Primitive.new(5)
+)
+test_and_print("TYPE ERROR: \"hello\" + 5", type_error5, eval, trans)
+
+# 6. Logical operation with numbers
+type_error6 = And.new(
+  Int_Primitive.new(1),
+  Int_Primitive.new(0)
+)
+test_and_print("TYPE ERROR: 1 && 0", type_error6, eval, trans)
+
+# ============================================
+# PART 3: MULTI-STATEMENT PROGRAMS
+# ============================================
+
+puts "\n\nPART 3: MULTI-STATEMENT PROGRAMS"
+puts "=" * 60
+
+# Program 1: x = 17; print x
+puts "\nProgram 1: x = 17; print x"
+program1 = Block.new([
+  Assignment.new(Int_Primitive.new(17), "x"),
+  Print.new(Variable.new("x"))
+])
+
+runtime1 = Runtime.new
+eval1 = Evaluator.new(runtime1)
+trans1 = Translator.new
+
+puts "Translation:"
+puts program1.visit(trans1)
+puts "\nEvaluation Output:"
+result1 = program1.visit(eval1)
+puts "Program returns: #{result1.raw_value}"
+
+# Program 2: count = 6 << 1; delta = 3; count = count + delta; print count
+puts "\n\nProgram 2: count = 6 << 1; delta = 3; count = count + delta; print count"
+program2 = Block.new([
+  Assignment.new(
+    LeftShift.new(Int_Primitive.new(6), Int_Primitive.new(1)),
+    "count"
+  ),
+  Assignment.new(Int_Primitive.new(3), "delta"),
+  Assignment.new(
+    Add.new(Variable.new("count"), Variable.new("delta")),
+    "count"
+  ),
+  Print.new(Variable.new("count"))
+])
+
 runtime2 = Runtime.new
 eval2 = Evaluator.new(runtime2)
 trans2 = Translator.new
 
-# Final comprehensive test with variables
-puts "\n=== FINAL COMPREHENSIVE TEST ==="
-puts "Testing: x = 10; y = x * 2 + 3; print (y > 20) && (x < 15)"
+puts "Translation:"
+puts program2.visit(trans2)
+puts "\nEvaluation Output:"
+result2 = program2.visit(eval2)
+puts "Program returns: #{result2.raw_value}"
 
-# Build: x = 10
-assign1 = Assignment.new(Int_Primitive.new(10), "x")
-
-# Build: y = x * 2 + 3
-assign2 = Assignment.new(
-  Add.new(
-    Multiply.new(Variable.new("x"), Int_Primitive.new(2)),
-    Int_Primitive.new(3)
+# Program 3: 
+# n = 18
+# print n <= 18
+# print 13 <= n && n <= 16
+# print -(n ** 2)
+puts "\n\nProgram 3: n = 18; print n <= 18; print 13 <= n && n <= 16; print -(n ** 2)"
+program3 = Block.new([
+  Assignment.new(Int_Primitive.new(18), "n"),
+  Print.new(
+    LessThanOrEqual.new(Variable.new("n"), Int_Primitive.new(18))
   ),
-  "y"
-)
-
-# Build: print (y > 20) && (x < 15)
-print_stmt = Print.new(
-  And.new(
-    GreaterThan.new(Variable.new("y"), Int_Primitive.new(20)),
-    LessThan.new(Variable.new("x"), Int_Primitive.new(15))
+  Print.new(
+    And.new(
+      LessThanOrEqual.new(Int_Primitive.new(13), Variable.new("n")),
+      LessThanOrEqual.new(Variable.new("n"), Int_Primitive.new(16))
+    )
+  ),
+  Print.new(
+    Negate.new(
+      Exponentiate.new(Variable.new("n"), Int_Primitive.new(2))
+    )
   )
-)
+])
 
-# Block with all statements
-final_block = Block.new([assign1, assign2, print_stmt])
+runtime3 = Runtime.new
+eval3 = Evaluator.new(runtime3)
+trans3 = Translator.new
 
-puts "\nTranslation:"
-puts final_block.visit(trans2)
-
-puts "\nEvaluation:"
-result = final_block.visit(eval2)
-puts "Final result: #{result.raw_value}"
+puts "Translation:"
+puts program3.visit(trans3)
+puts "\nEvaluation Output:"
+result3 = program3.visit(eval3)
+puts "Program returns: #{result3.raw_value}"
