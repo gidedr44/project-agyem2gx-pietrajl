@@ -10,6 +10,6 @@ class Int_Primitive
   end
 
   def numeric?
-    true
+    true # Integers are numeric
   end
 end

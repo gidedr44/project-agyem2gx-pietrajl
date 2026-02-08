@@ -1,12 +1,11 @@
 class FloatToInt
-    attr_reader :float, :int
-
-    def initialize(float, int)
-        @float = float
-        @int = int
-    end
-
-    def visit(visitor)
-        visitor.visit_float_to_int(self)
-    end
+  attr_reader :operand  
+  
+  def initialize(operand)  # Takes only one operand
+    @operand = operand  # The float value to convert to int
+  end
+  
+  def visit(visitor)
+    visitor.visit_float_to_int(self)
+  end
 end

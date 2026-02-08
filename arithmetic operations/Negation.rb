@@ -1,11 +1,11 @@
 class Negate
-  attr_reader :operand
+  attr_reader :value
   
-  def initialize(operand)
-    @operand = operand
+  def initialize(value)
+    @value = value # value to negate (any AST node)
   end
   
   def visit(visitor)
-    visitor.visit_negate(self)
+    visitor.visit_negate(self) # tell visitor to handle unary negation
   end
 end

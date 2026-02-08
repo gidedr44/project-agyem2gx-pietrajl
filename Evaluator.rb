@@ -405,34 +405,3 @@ class Evaluator
   end
 
 end
-
-
-# TESTING TESTING TESTING
-
-runtime = Runtime.new
-eval = Evaluator.new(runtime)
-trans = Translator.new
-
-# Build AST: x = 7 + 3
-assign_node = Assignment.new(
-  Add.new(Int_Primitive.new(7), Int_Primitive.new(3)),
-  "x"
-)
-
-# Build AST: print x * 2
-print_node = Print.new(
-  Multiply.new(Variable.new("x"), Int_Primitive.new(2))
-)
-
-# Block: assignment followed by print
-block_node = Block.new([assign_node, print_node])
-
-# Evaluate
-puts "--- Evaluator ---"
-result = block_node.visit(eval)
-puts "Final result: #{result.raw_value}"
-
-# Translate
-puts "\n--- Translator ---"
-translation = block_node.visit(trans)
-puts translation

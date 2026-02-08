@@ -2,11 +2,11 @@ class Subtract
   attr_reader :left, :right
   
   def initialize(left, right)
-    @left = left
-    @right = right
+    @left = left # left operand (any AST node)
+    @right = right # right operand (any AST node)
   end
   
   def visit(visitor)
-    visitor.visit_subtract(self)
+    visitor.visit_subtract(self) # tell visitor to handle subtraction
   end
 end
