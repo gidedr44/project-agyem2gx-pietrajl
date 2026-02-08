@@ -1,4 +1,4 @@
-class String
+class Int_Primitive
   attr_reader :raw_value
   
   def initialize(raw_value)
@@ -6,6 +6,10 @@ class String
   end
   
   def visit(visitor)
-    visitor.visit_string(self)
+    visitor.visit_int(self)
+  end
+
+  def numeric?
+    true
   end
 end

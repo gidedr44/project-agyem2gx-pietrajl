@@ -1,4 +1,4 @@
-class Boolean
+class Boolean_Primitive
   attr_reader :raw_value
   
   def initialize(raw_value)

@@ -1,7 +1,7 @@
 class Print
     attr_reader :statement_to_print
 
-    def initialize
+    def initialize(statement_to_print)
         @statement_to_print = statement_to_print
     end
 

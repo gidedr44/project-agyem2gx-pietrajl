@@ -1,9 +1,8 @@
 class Variable
-    attr_reader :var, :var_location
+    attr_reader :name
 
-    def initialize
-        @var = var
-        @var_location = var_location
+    def initialize(name)
+        @name = name
     end
 
     def visit(visitor)

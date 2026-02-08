@@ -1,8 +1,8 @@
 class Block
     attr_reader :sequence
 
-    def initialize
-        @sequence = sequence
+    def initialize(sequence)
+        @sequence = sequence # array of statements
     end
 
     def visit(visitor)
