@@ -138,7 +138,7 @@ class Translator
 
   # Relational Operations
 
-  def visit_equal(node)
+  def visit_equals(node)
     left_translation = node.left.visit(self) # get the left subtree, visit it, run trans
     right_translation = node.right.visit(self) # get the right subtree, visit it, run trans
     "#{left_translation} == #{right_translation}" # RECURSION

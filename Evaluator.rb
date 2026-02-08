@@ -145,6 +145,13 @@ class Evaluator
     unless val.numeric?
       raise "negation can only be done with numeric values"
     end
+
+    # only accepting integers and floats
+    if val.is_a?(Float_Primitive)
+      Float_Primitive.new(-val.raw_value) # return a float
+    else
+      Int_Primitive.new(-val.raw_value) # otherwise return an int
+    end
   end
 
   def visit_subtract(node)
@@ -157,10 +164,10 @@ class Evaluator
     end
 
     # only accepting integers and floats
-    if val.is_a?(Float_Primitive)
-      Float_Primitive.new(-val.raw_value) # return a float
+    if left_val.is_a?(Float_Primitive) || right_val.is_a?(Float_Primitive) # if either value is a float
+      Float_Primitive.new(left_val.raw_value.to_f - right_val.raw_value.to_f) # return a float
     else
-      Int_Primitive.new(-val.raw_value) # otherwise return an int
+      Int_Primitive.new(left_val.raw_value - right_val.raw_value) # otherwise return an int
     end
   end
 
@@ -240,7 +247,7 @@ class Evaluator
   # Casting Operators
 
   def visit_float_to_int(node)
-    val = node.value.visit(self)
+    val = node.operand.visit(self)
 
     # boolean?
     unless val.is_a?(Float_Primitive)
@@ -251,7 +258,7 @@ class Evaluator
   end
 
   def visit_int_to_float(node)
-    val = node.value.visit(self)
+    val = node.operand.visit(self)
 
     # boolean?
     unless val.is_a?(Int_Primitive)
@@ -322,7 +329,7 @@ class Evaluator
 
   # Relational Operations
 
-  def visit_equal(node)
+  def visit_equals(node)
     left_val = node.left.visit(self) # get the left subtree, visit it, run eval
     right_val = node.right.visit(self) # get the right subtree, visit it, run eval
 
