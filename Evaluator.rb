@@ -3,7 +3,22 @@ class Evaluator
   # Arithmetic Operations
 
   def visit_add(node)
-    
+    left_val = node.left.visit(self) # get the left subtree, visit it, run eval
+    right_val = node.right.visit(self) # get the right subtree, visit it, run eval
+
+    if left_val.is_a?(Int) && right_val.is_a?(Int)
+
+    elsif left_val.is_a?(Fraction) && right_val.is_a?(Fraction)
+
+    elsif left_val.is_a?(Int) && right_val.is_a?(Fraction)
+
+    elsif left_val.is_a?(Fraction) && right_val.is_a?(Int)
+
+    else
+      raise "+ can only work with fractions, floats, and ints"
+    end
+
+    # we need to add more to include floats ^
   end
 
   def visit_divide(node)
@@ -91,7 +106,7 @@ class Evaluator
   end
 
   def visit_int(node)
-    
+    node
   end
 
   def visit_null(node)
