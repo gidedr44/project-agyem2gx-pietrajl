@@ -1,5 +1,8 @@
 class Translator
 
+  # ! some of these visit functions don't need to be in the translator, and maybe just in evaluator
+  #   so we can remove them as we see fit !
+
   # Arithmetic Operations
 
   def visit_add(node)
