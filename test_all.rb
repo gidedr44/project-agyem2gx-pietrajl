@@ -242,7 +242,7 @@ begin
   result = bad_add.visit(eval)
   puts "UNEXPECTED: Boolean + Int should error but got: #{result}"
 rescue => e
-  puts "✓ Correctly caught error: #{e.message}"
+  puts " Correctly caught error: #{e.message}"
 end
 
 # Bitwise operation with float (should error)
@@ -251,7 +251,7 @@ begin
   result = bad_bitwise.visit(eval)
   puts "UNEXPECTED: Float & Int should error but got: #{result}"
 rescue => e
-  puts "✓ Correctly caught error: #{e.message}"
+  puts " Correctly caught error: #{e.message}"
 end
 
 # Logical operation with number (should error)
@@ -260,7 +260,7 @@ begin
   result = bad_logic.visit(eval)
   puts "UNEXPECTED: Int && Boolean should error but got: #{result}"
 rescue => e
-  puts "✓ Correctly caught error: #{e.message}"
+  puts " Correctly caught error: #{e.message}"
 end
 
 # Division by zero (should error)
@@ -269,7 +269,7 @@ begin
   result = bad_div.visit(eval)
   puts "UNEXPECTED: Division by zero should error but got: #{result}"
 rescue => e
-  puts "✓ Correctly caught error: #{e.message}"
+  puts " Correctly caught error: #{e.message}"
 end
 
 
@@ -346,5 +346,3 @@ puts final_block.visit(trans2)
 puts "\nEvaluation:"
 result = final_block.visit(eval2)
 puts "Final result: #{result.raw_value}"
-
-puts "\n(Note: Variable/Statement tests require partner's code)"

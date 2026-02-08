@@ -1,4 +1,4 @@
-require_relative 'Runtime'  # this loads Runtime.rb and everything else
+require_relative 'Runtime'  
 require_relative 'Translator'
 
 require_relative 'arithmetic operations/Addition'

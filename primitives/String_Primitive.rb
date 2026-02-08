@@ -8,4 +8,9 @@ class String_Primitive
   def visit(visitor)
     visitor.visit_string(self) # tell visitor to handle string primitive
   end
+
+  def numeric?
+    false  # Just checks if its a number
+  end
+
 end
