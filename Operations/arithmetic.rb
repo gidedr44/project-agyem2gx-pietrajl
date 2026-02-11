@@ -1,5 +1,5 @@
-require_relative 'nodes/BinaryNode'
-require_relative 'nodes/UnaryNode'
+require_relative '../nodes/BinaryNode'
+require_relative '../nodes/UnaryNode'
 
 class Add < BinaryNode
   def visit(visitor)

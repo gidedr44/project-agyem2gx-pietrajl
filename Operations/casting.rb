@@ -1,4 +1,4 @@
-require_relative 'nodes/UnaryNode'
+require_relative '../nodes/UnaryNode'
 
 class FloatToInt < UnaryNode
   def visit(visitor)

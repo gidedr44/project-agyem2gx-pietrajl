@@ -1,12 +1,16 @@
+# Nodes.rb
 require_relative 'nodes/BinaryNode'
 require_relative 'nodes/UnaryNode'
 
 # Load all consolidated files
 require_relative 'primitives'
 require_relative 'variable'
-require_relative 'arithmetic'
-require_relative 'bitwise'
-require_relative 'logical'
-require_relative 'relational'
-require_relative 'casting'
+
+# Load operations from Operations directory
+require_relative 'Operations/arithmetic'
+require_relative 'Operations/bitwise'
+require_relative 'Operations/logical'
+require_relative 'Operations/relational'
+require_relative 'Operations/casting'
+
 require_relative 'statements'

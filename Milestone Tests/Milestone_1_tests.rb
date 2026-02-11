@@ -1,8 +1,8 @@
-require_relative 'Runtime'
-require_relative 'Translator'
-require_relative 'Evaluator'
+require_relative '../Runtime'
+require_relative '../Translator'
+require_relative '../Evaluator'
 
-require_relative 'Nodes'
+require_relative '../Nodes'
 
 def test_and_print(name, ast, eval, trans)
   puts "\n" + "=" * 60

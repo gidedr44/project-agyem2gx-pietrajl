@@ -1,4 +1,4 @@
-require_relative 'nodes/BinaryNode'
+require_relative '../nodes/BinaryNode'
 
 class Equals < BinaryNode
   def visit(visitor)
