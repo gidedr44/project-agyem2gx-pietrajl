@@ -9,7 +9,7 @@ class Assignment
   end
   
   def visit(visitor)
-    visitor.visit_assign(self)
+    visitor.visit_assign(self) # tell visitor to handle Assignment
   end
 end
 
@@ -21,7 +21,7 @@ class Block
   end
   
   def visit(visitor)
-    visitor.visit_block(self)
+    visitor.visit_block(self) # tell visitor to handle Block
   end
 end
 
@@ -33,6 +33,6 @@ class Print
   end
   
   def visit(visitor)
-    visitor.visit_print(self)
+    visitor.visit_print(self) # tell visitor to handle put/print
   end
 end
