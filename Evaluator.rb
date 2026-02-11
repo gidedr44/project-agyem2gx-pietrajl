@@ -1,46 +1,7 @@
 require_relative 'Runtime'  
 require_relative 'Translator'
 
-require_relative 'arithmetic operations/Addition'
-require_relative 'arithmetic operations/Division'
-require_relative 'arithmetic operations/Exponentiation'
-require_relative 'arithmetic operations/Modulo'
-require_relative 'arithmetic operations/Multiplication'
-require_relative 'arithmetic operations/Negation'
-require_relative 'arithmetic operations/Subtraction'
-
-require_relative 'primitives/Int_Primitive'
-require_relative 'primitives/Float_Primitive'
-require_relative 'primitives/Boolean_Primitive'
-require_relative 'primitives/Null_Primitive'
-require_relative 'primitives/String_Primitive'
-
-require_relative 'bitwise operations/Bitwise_AND'
-require_relative 'bitwise operations/Bitwise_NOT'
-require_relative 'bitwise operations/Bitwise_OR'
-require_relative 'bitwise operations/Bitwise_XOR'
-require_relative 'bitwise operations/Left_Shift'
-require_relative 'bitwise operations/Right_Shift'
-
-require_relative 'casting operators/Float_To_Int'
-require_relative 'casting operators/Int_To_Float'
-
-require_relative 'logical operations/Logical_AND'
-require_relative 'logical operations/Logical_NOT'
-require_relative 'logical operations/Logical_OR'
-
-require_relative 'relational operations/Equals'
-require_relative 'relational operations/Greater_Than_Or_Equal_To'
-require_relative 'relational operations/Greater_Than'
-require_relative 'relational operations/Less_Than_Or_Equal_To'
-require_relative 'relational operations/Less_Than'
-require_relative 'relational operations/Not_Equals'
-
-require_relative 'statements/Assignment'
-require_relative 'statements/Block'
-require_relative 'statements/Print'
-
-require_relative 'variable references/Variable'
+require_relative 'Nodes'
 
 class Evaluator
 
@@ -247,7 +208,7 @@ class Evaluator
   # Casting Operators
 
   def visit_float_to_int(node)
-    val = node.operand.visit(self)
+    val = node.value.visit(self)
 
     # boolean?
     unless val.is_a?(Float_Primitive)
@@ -258,7 +219,7 @@ class Evaluator
   end
 
   def visit_int_to_float(node)
-    val = node.operand.visit(self)
+    val = node.value.visit(self)
 
     # boolean?
     unless val.is_a?(Int_Primitive)
@@ -393,10 +354,10 @@ class Evaluator
     val = node.assigner.visit(self) # evaluate the right expression
 
     # determine the variable name (we accept either string or Variable node)
-    if node.assignee.is_a?(Variable)
-      var_name = node.assignee.name
+    if node.assignee.is_a?(String)
+      var_name = node.assignee
     else
-      var_name = node.assignee # assume its a string
+      var_name = node.assignee.name # assume its a Variable node
     end
 
     @runtime.set(var_name, val) # store it in the runtime
@@ -412,9 +373,10 @@ class Evaluator
   end
 
   def visit_print(node)
-    val = node.statement_to_print.visit(self)
-    puts val.raw_value # print raw value of the primitive
-    val # then return it
+    value = node.statement_to_print.visit(self)
+    puts value.raw_value
+    # Return a Null_Primitive node
+    Null_Primitive.new
   end
 
   # Variable References

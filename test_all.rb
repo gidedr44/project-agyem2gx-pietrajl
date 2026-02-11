@@ -2,46 +2,7 @@ require_relative 'Runtime'
 require_relative 'Translator'
 require_relative 'Evaluator'
 
-require_relative 'arithmetic operations/Addition'
-require_relative 'arithmetic operations/Subtraction'
-require_relative 'arithmetic operations/Multiplication'
-require_relative 'arithmetic operations/Division'
-require_relative 'arithmetic operations/Exponentiation'
-require_relative 'arithmetic operations/Modulo'
-require_relative 'arithmetic operations/Negation'
-
-require_relative 'primitives/Int_Primitive'
-require_relative 'primitives/Float_Primitive'
-require_relative 'primitives/Boolean_Primitive'
-require_relative 'primitives/Null_Primitive'
-require_relative 'primitives/String_Primitive'
-
-require_relative 'bitwise operations/Bitwise_AND'
-require_relative 'bitwise operations/Bitwise_NOT'
-require_relative 'bitwise operations/Bitwise_OR'
-require_relative 'bitwise operations/Bitwise_XOR'
-require_relative 'bitwise operations/Left_Shift'
-require_relative 'bitwise operations/Right_Shift'
-
-require_relative 'casting operators/Float_To_Int'
-require_relative 'casting operators/Int_To_Float'
-
-require_relative 'logical operations/Logical_AND'
-require_relative 'logical operations/Logical_NOT'
-require_relative 'logical operations/Logical_OR'
-
-require_relative 'relational operations/Equals'
-require_relative 'relational operations/Not_Equals'
-require_relative 'relational operations/Less_Than'
-require_relative 'relational operations/Less_Than_Or_Equal_To'
-require_relative 'relational operations/Greater_Than'
-require_relative 'relational operations/Greater_Than_Or_Equal_To'
-
-require_relative 'statements/Assignment'
-require_relative 'statements/Block'
-require_relative 'statements/Print'
-
-require_relative 'variable references/Variable'
+require_relative 'Nodes'
 
 def test_and_print(name, ast, eval, trans)
   puts "\n" + "=" * 60

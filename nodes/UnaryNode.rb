@@ -1,4 +1,4 @@
-class BitwiseNot
+class UnaryNode
   attr_reader :value
   
   def initialize(value)
@@ -6,6 +6,6 @@ class BitwiseNot
   end
   
   def visit(visitor)
-    visitor.visit_bitwise_not(self) # tell visitor to handle bitwise not
+    # Subclasses will override this
   end
 end

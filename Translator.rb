@@ -83,13 +83,13 @@ class Translator
   # Casting Operators
 
   def visit_float_to_int(node)
-    operand_translation = node.operand.visit(self)
-    "(#{operand_translation}).to_i"
+    value_translation = node.value.visit(self)
+    "(#{value_translation}).to_i"
   end
 
   def visit_int_to_float(node)
-    operand_translation = node.operand.visit(self)
-    "(#{operand_translation}).to_f"
+    value_translation = node.value.visit(self)
+    "(#{value_translation}).to_f"
   end
 
   # Logical Operations
