@@ -375,11 +375,7 @@ class Evaluator
   # Variable References
 
   def visit_variable(node)
-    val = @runtime.get(node.name) # lookup variable in runtime
-    if val.nil?
-      raise "Undefined variable #{node.name}" # if it doesn't exist
-    end
-    val # return if it does
+    @runtime.get(node.name) # Runtime now handles the undefined variable check
   end
 
 end

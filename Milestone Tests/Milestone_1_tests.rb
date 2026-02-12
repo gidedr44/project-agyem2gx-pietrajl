@@ -193,7 +193,7 @@ puts "Translation:"
 puts program1.visit(trans1)
 puts "\nEvaluation Output:"
 result1 = program1.visit(eval1)
-puts "Program returns: #{result1.raw_value}"
+puts "Program returns: #{result1.raw_value.nil? ? 'nil' : result1.raw_value}"
 
 # Program 2: count = 6 << 1; delta = 3; count = count + delta; print count
 puts "\n\nProgram 2: count = 6 << 1; delta = 3; count = count + delta; print count"
