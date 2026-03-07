@@ -226,14 +226,22 @@ class Evaluator
   # Logical Operations
 
   def visit_and(node)
-    left_val = node.left.visit(self) # get the left subtree, visit it, run eval
-    right_val = node.right.visit(self) # get the right subtree, visit it, run eval
+    left_val = node.left.visit(self)
 
-    unless left_val.is_a?(Boolean_Primitive) && right_val.is_a?(Boolean_Primitive)
+    unless left_val.is_a?(Boolean_Primitive)
       raise "&& requires boolean operands"
     end
 
-    Boolean_Primitive.new(left_val.raw_value && right_val.raw_value)
+    # Short-circuit: if left is false, skip evaluating right
+    return Boolean_Primitive.new(false) unless left_val.raw_value
+
+    right_val = node.right.visit(self)
+
+    unless right_val.is_a?(Boolean_Primitive)
+      raise "&& requires boolean operands"
+    end
+
+    Boolean_Primitive.new(right_val.raw_value)
   end
 
   def visit_not(node)
@@ -247,14 +255,22 @@ class Evaluator
   end
 
   def visit_or(node)
-    left_val = node.left.visit(self) # get the left subtree, visit it, run eval
-    right_val = node.right.visit(self) # get the right subtree, visit it, run eval
+    left_val = node.left.visit(self)
 
-    unless left_val.is_a?(Boolean_Primitive) && right_val.is_a?(Boolean_Primitive)
+    unless left_val.is_a?(Boolean_Primitive)
       raise "|| requires boolean operands"
     end
 
-    Boolean_Primitive.new(left_val.raw_value || right_val.raw_value)
+    # Short-circuit: if left is true, skip evaluating right
+    return Boolean_Primitive.new(true) if left_val.raw_value
+
+    right_val = node.right.visit(self)
+
+    unless right_val.is_a?(Boolean_Primitive)
+      raise "|| requires boolean operands"
+    end
+
+    Boolean_Primitive.new(right_val.raw_value)
   end
 
   # Primitives

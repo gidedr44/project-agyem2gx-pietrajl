@@ -1,8 +1,10 @@
 class Boolean_Primitive
-  attr_reader :raw_value
+  attr_reader :raw_value, :start_index, :end_index
   
-  def initialize(raw_value)
+  def initialize(raw_value, start_index = nil, end_index = nil)
     @raw_value = raw_value  # Ruby boolean value
+    @start_index = start_index
+    @end_index = end_index
   end
   
   def visit(visitor)
@@ -15,10 +17,12 @@ class Boolean_Primitive
 end
 
 class Float_Primitive
-  attr_reader :raw_value
+  attr_reader :raw_value, :start_index, :end_index
   
-  def initialize(raw_value)
-    @raw_value = raw_value  # Ruby float value
+  def initialize(raw_value, start_index = nil, end_index = nil)
+    @raw_value = raw_value  # Ruby boolean value
+    @start_index = start_index
+    @end_index = end_index
   end
   
   def visit(visitor)
@@ -31,10 +35,12 @@ class Float_Primitive
 end
 
 class Int_Primitive
-  attr_reader :raw_value
+  attr_reader :raw_value, :start_index, :end_index
   
-  def initialize(raw_value)
-    @raw_value = raw_value # Ruby Integer value
+  def initialize(raw_value, start_index = nil, end_index = nil)
+    @raw_value = raw_value  # Ruby boolean value
+    @start_index = start_index
+    @end_index = end_index
   end
   
   def visit(visitor)
@@ -47,6 +53,13 @@ class Int_Primitive
 end
 
 class Null_Primitive
+  attr_reader :start_index, :end_index
+
+  def initialize(start_index = nil, end_index = nil)
+    @start_index = start_index
+    @end_index = end_index
+  end
+
   def visit(visitor)
     visitor.visit_null(self) # tell visitor to handle null primitive
   end
@@ -61,10 +74,12 @@ class Null_Primitive
 end
 
 class String_Primitive
-  attr_reader :raw_value
+  attr_reader :raw_value, :start_index, :end_index
   
-  def initialize(raw_value)
-    @raw_value = raw_value  # Ruby string value
+  def initialize(raw_value, start_index = nil, end_index = nil)
+    @raw_value = raw_value  # Ruby boolean value
+    @start_index = start_index
+    @end_index = end_index
   end
   
   def visit(visitor)

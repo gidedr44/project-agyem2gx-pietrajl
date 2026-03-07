@@ -1,8 +1,10 @@
 class Variable
-  attr_reader :name
+  attr_reader :name, :start_index, :end_index
   
-  def initialize(name)
+  def initialize(name, start_index = nil, end_index = nil)
     @name = name # Variable name
+    @start_index = start_index
+    @end_index = end_index
   end
   
   def visit(visitor)

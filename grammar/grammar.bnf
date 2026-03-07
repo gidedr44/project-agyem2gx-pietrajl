@@ -1,0 +1,117 @@
+# The Treeformer screenshots in this folder were generated using the
+# simplified subset below
+#
+# ─────────────────────────────────────────────────────────────
+# TREEFORMER GRAMMAR used for AST screenshots
+# ─────────────────────────────────────────────────────────────
+#
+# program = block
+# block = statement ";" block
+# | statement
+# statement  = printstmt
+# | assignstmt
+# | expression
+# printstmt  = "print" expression
+# assignstmt = IDENTIFIER "=" expression
+# expression = expression "||" andexpr
+# | andexpr
+# andexpr = andexpr "&&" compare
+# | compare
+# compare = add "<" add
+# | add ">" add
+# | add ">=" add
+# | add "<=" add
+# | add "==" add
+# | add "!=" add
+# | add
+# add = add "+" mul
+# | add "-" mul
+# | mul
+# mul = mul "*" unary
+# | mul "/" unary
+# | mul "%" unary
+# | unary
+# unary = "-" unary
+# | "!" unary
+# | "~" unary
+# | atom
+# atom = INTEGER
+# | FLOAT
+# | "true"
+# | "false"
+# | "null"
+# | IDENTIFIER
+# | "(" expression ")"
+#
+# COMPLETE GRAMMAR (all operators implemented in Parser.rb)
+
+<program>     ::= <block>
+
+<block>       ::= <statement> ( ";" <statement> )*
+
+<statement>   ::= <print_stmt>
+                | <assign_stmt>
+                | <expression>
+
+<print_stmt>  ::= "print" <expression>
+
+<assign_stmt> ::= IDENTIFIER "=" <expression>
+
+# Precedence ladder — level0 is lowest, level12 is highest.
+
+<expression>  ::= <level0>
+
+# Level 0: logical OR (left-associative)
+<level0>      ::= <level1> ( "||" <level1> )*
+
+# Level 1: logical AND (left-associative)
+<level1>      ::= <level2> ( "&&" <level2> )*
+
+# Level 2: equality / inequality (left-associative)
+<level2>      ::= <level3> ( ( "==" | "!=" ) <level3> )*
+
+# Level 3: relational (left-associative)
+<level3>      ::= <level4> ( ( "<" | "<=" | ">" | ">=" ) <level4> )*
+
+# Level 4: bitwise OR / XOR (left-associative)
+<level4>      ::= <level5> ( ( "|" | "^" ) <level5> )*
+
+# Level 5: bitwise AND (left-associative)
+<level5>      ::= <level6> ( "&" <level6> )*
+
+# Level 6: bit shifts (left-associative)
+<level6>      ::= <level7> ( ( "<<" | ">>" ) <level7> )*
+
+# Level 7: addition / subtraction (left-associative)
+<level7>      ::= <level8> ( ( "+" | "-" ) <level8> )*
+
+# Level 8: multiplication / division / modulo (left-associative)
+<level8>      ::= <level9> ( ( "*" | "/" | "%" ) <level9> )*
+
+# Level 9: exponentiation (right-associative)
+<level9>      ::= <level10> ( "**" <level9> )?
+
+# Level 10: unary prefix (right-associative)
+<level10>     ::= "-" <level10>
+                | "!" <level10>
+                | "~" <level10>
+                | <level11>
+
+# Level 11: postfix casts
+<level11>     ::= <level12> ( ".to_i" | ".to_f" )?
+
+# Level 12: atoms
+<level12>     ::= INTEGER_LITERAL
+                | FLOAT_LITERAL
+                | BOOLEAN_LITERAL
+                | STRING_LITERAL
+                | "null"
+                | IDENTIFIER
+                | "(" <expression> ")"
+
+# Terminals
+# INTEGER_LITERAL  ::= [0-9]+
+# FLOAT_LITERAL    ::= [0-9]+ "." [0-9]+
+# BOOLEAN_LITERAL  ::= "true" | "false"
+# STRING_LITERAL   ::= '"' [^"]* '"'
+# IDENTIFIER       ::= [a-zA-Z_][a-zA-Z0-9_]*
