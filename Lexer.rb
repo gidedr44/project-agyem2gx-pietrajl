@@ -1,212 +1,289 @@
-# Converts a source string into a list of Tokens
-# Strategy: maintain a cursor @i. On each iteration
 require_relative 'Token'
 
 class Lexer
 
-  # Single-character tokens that are never part of a multi-char token
-  SIMPLE_TOKENS = {
-    '(' => :lparen,
-    ')' => :rparen,
-    ';' => :semicolon,
-    '%' => :percent,
-    '^' => :caret,
-    '~' => :tilde,
-  }
-
-  # Keywords → token types
   KEYWORDS = {
-    'true' => :true_literal,
+    'true'  => :true_literal,
     'false' => :false_literal,
-    'null' => :null_literal,
+    'null'  => :null_literal,
     'print' => :print,
   }
 
   def initialize(source)
-    @source = source
-    @i      = 0           # current cursor position
-    @tokens = []
+    @source   = source
+    @position = 0
+    @buffer   = ""
+    @start    = 0   # tracks where the current token started
   end
 
-  # Public entry point, lex the entire source and return the token list.
-  def tokenize
-    while @i < @source.length
-      skip_whitespace
-      break if @i >= @source.length
+  # Loops over the source and returns the completed list of tokens.
+  def lex
+    tokens = []
 
-      token = next_token
-      @tokens << token if token
+    while @position < @source.length
+
+      # skip whitespace
+      if has_whitespace
+        @position += 1
+        next
+      end
+
+      @start = @position  # mark where this token begins
+
+      # string literal
+      if has('"')
+        capture           # opening quote
+        while @position < @source.length && !has('"')
+          capture
+        end
+        if @position >= @source.length
+          raise "Unterminated string literal starting at index #{@start}"
+        end
+        capture           # closing quote
+        token = emit_token(:string_literal)
+        tokens.push(token)
+
+      # number: integer or float
+      elsif has_digit
+        while has_digit
+          capture
+        end
+        if has('.') && has_digit2
+          capture         # consume the '.'
+          while has_digit
+            capture
+          end
+          token = emit_token(:float_literal)
+          tokens.push(token)
+        else
+          token = emit_token(:integer_literal)
+          tokens.push(token)
+        end
+
+      # identifier or keyword
+      elsif has_letter
+        while has_letter || has_digit
+          capture
+        end
+        # check if the buffered word is a keyword
+        word = @buffer
+        type = KEYWORDS.fetch(word, :identifier)
+        token = emit_token(type)
+        tokens.push(token)
+
+      # dot cast: .to_i or .to_f
+      elsif has('.') && has_letter2
+        capture           # consume '.'
+        while has_letter || has_digit
+          capture
+        end
+        case @buffer
+        when '.to_i'
+          token = emit_token(:to_i)
+          tokens.push(token)
+        when '.to_f'
+          token = emit_token(:to_f)
+          tokens.push(token)
+        else
+          raise "Unknown cast #{@buffer.inspect} at index #{@start}"
+        end
+
+      # two-character operators — check the second character before capturing
+      elsif has('*') && has2('*')
+        capture; capture
+        token = emit_token(:double_star)
+        tokens.push(token)
+
+      elsif has('<') && has2('<')
+        capture; capture
+        token = emit_token(:left_shift)
+        tokens.push(token)
+
+      elsif has('>') && has2('>')
+        capture; capture
+        token = emit_token(:right_shift)
+        tokens.push(token)
+
+      elsif has('<') && has2('=')
+        capture; capture
+        token = emit_token(:lte)
+        tokens.push(token)
+
+      elsif has('>') && has2('=')
+        capture; capture
+        token = emit_token(:gte)
+        tokens.push(token)
+
+      elsif has('=') && has2('=')
+        capture; capture
+        token = emit_token(:eq)
+        tokens.push(token)
+
+      elsif has('!') && has2('=')
+        capture; capture
+        token = emit_token(:neq)
+        tokens.push(token)
+
+      elsif has('&') && has2('&')
+        capture; capture
+        token = emit_token(:and)
+        tokens.push(token)
+
+      elsif has('|') && has2('|')
+        capture; capture
+        token = emit_token(:or)
+        tokens.push(token)
+
+      # single-character operators and punctuation
+      elsif has('+')
+        capture
+        token = emit_token(:plus)
+        tokens.push(token)
+
+      elsif has('-')
+        capture
+        token = emit_token(:minus)
+        tokens.push(token)
+
+      elsif has('*')
+        capture
+        token = emit_token(:star)
+        tokens.push(token)
+
+      elsif has('/')
+        capture
+        token = emit_token(:slash)
+        tokens.push(token)
+
+      elsif has('%')
+        capture
+        token = emit_token(:percent)
+        tokens.push(token)
+
+      elsif has('<')
+        capture
+        token = emit_token(:lt)
+        tokens.push(token)
+
+      elsif has('>')
+        capture
+        token = emit_token(:gt)
+        tokens.push(token)
+
+      elsif has('!')
+        capture
+        token = emit_token(:bang)
+        tokens.push(token)
+
+      elsif has('&')
+        capture
+        token = emit_token(:ampersand)
+        tokens.push(token)
+
+      elsif has('|')
+        capture
+        token = emit_token(:pipe)
+        tokens.push(token)
+
+      elsif has('^')
+        capture
+        token = emit_token(:caret)
+        tokens.push(token)
+
+      elsif has('~')
+        capture
+        token = emit_token(:tilde)
+        tokens.push(token)
+
+      elsif has('=')
+        capture
+        token = emit_token(:assign)
+        tokens.push(token)
+
+      elsif has('(')
+        capture
+        token = emit_token(:lparen)
+        tokens.push(token)
+
+      elsif has(')')
+        capture
+        token = emit_token(:rparen)
+        tokens.push(token)
+
+      elsif has(';')
+        capture
+        token = emit_token(:semicolon)
+        tokens.push(token)
+
+      else
+        raise "Unexpected character #{@source[@position].inspect} at index #{@position}"
+      end
+
     end
-    @tokens
+
+    tokens
   end
 
-  private
+  #helper methods 
 
-  # helpers 
-
-  # Returns true if the character at the current cursor matches pattern
-  # pattern can be a String or Regexp
-  def has?(pattern)
-    return false if @i >= @source.length
-    ch = @source[@i]
-    pattern.is_a?(Regexp) ? ch =~ pattern : ch == pattern
+  # Returns true if the current character equals ch
+  def has(ch)
+    @position < @source.length && @source[@position] == ch
   end
 
-  # Returns the character at @i + offset without advancing
-  def peek(offset = 0)
-    @source[@i + offset]
+  # Returns true if the next character (one ahead) equals ch
+  def has2(ch)
+    @position + 1 < @source.length && @source[@position + 1] == ch
   end
 
-  # Advances the cursor by n positions
-  def advance(n = 1)
-    @i += n
+  # Returns true if the current character is a digit
+  def has_digit
+    return false if @position >= @source.length
+    ch = @source[@position]
+    ch >= '0' && ch <= '9'
   end
 
-  # Builds and returns a Token, advancing @i past the captured text
-  def emit_token(type, start_i, end_i)
-    text = @source[start_i..end_i]
-    advance(end_i - start_i + 1 - (@i - start_i))   # position @i just after end_i
-    @i = end_i + 1
-    Token.new(type, text, start_i, end_i)
+  # Returns true if the next character (one ahead) is a digit
+  def has_digit2
+    return false if @position + 1 >= @source.length
+    ch = @source[@position + 1]
+    ch >= '0' && ch <= '9'
   end
 
-  def skip_whitespace
-    advance while @i < @source.length && @source[@i] =~ /\s/
+  # Returns true if the current character is a letter or underscore
+  def has_letter
+    return false if @position >= @source.length
+    ch = @source[@position]
+    (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_'
   end
 
-  # tokenisers
-
-  def next_token
-    start_i = @i
-    ch      = @source[@i]
-
-    # string literal
-    if ch == '"'
-      return lex_string(start_i)
-    end
-
-    # numeric literal
-    if ch =~ /[0-9]/
-      return lex_number(start_i)
-    end
-
-    # identifier / keyword
-    if ch =~ /[a-zA-Z_]/
-      return lex_word(start_i)
-    end
-
-    # casting postfix — checked BEFORE dot becomes an error
-    # .to_i  /  .to_f
-    if ch == '.' && peek(1) =~ /[a-zA-Z]/
-      return lex_dot_cast(start_i)
-    end
-
-    # two-character tokens
-    two = @source[@i, 2]
-    case two
-    when '**'
-      @i += 2; return Token.new(:double_star, '**', start_i, start_i + 1)
-    when '<<'
-      @i += 2; return Token.new(:left_shift, '<<', start_i, start_i + 1)
-    when '>>'
-      @i += 2; return Token.new(:right_shift, '>>', start_i, start_i + 1)
-    when '<='
-      @i += 2; return Token.new(:lte, '<=', start_i, start_i + 1)
-    when '>='
-      @i += 2; return Token.new(:gte, '>=', start_i, start_i + 1)
-    when '=='
-      @i += 2; return Token.new(:eq, '==', start_i, start_i + 1)
-    when '!='
-      @i += 2; return Token.new(:neq, '!=', start_i, start_i + 1)
-    when '&&'
-      @i += 2; return Token.new(:and, '&&', start_i, start_i + 1)
-    when '||'
-      @i += 2; return Token.new(:or, '||', start_i, start_i + 1)
-    end
-
-    # single character tokens
-    if SIMPLE_TOKENS.key?(ch)
-      type = SIMPLE_TOKENS[ch]
-      @i += 1
-      return Token.new(type, ch, start_i, start_i)
-    end
-
-    case ch
-    when '+'
-      @i += 1; return Token.new(:plus, '+', start_i, start_i)
-    when '-'
-      @i += 1; return Token.new(:minus, '-', start_i, start_i)
-    when '*'
-      @i += 1; return Token.new(:star, '*', start_i, start_i)
-    when '/'
-      @i += 1; return Token.new(:slash, '/', start_i, start_i)
-    when '<'
-      @i += 1; return Token.new(:lt, '<', start_i, start_i)
-    when '>'
-      @i += 1; return Token.new(:gt, '>', start_i, start_i)
-    when '!'
-      @i += 1; return Token.new(:bang, '!', start_i, start_i)
-    when '&'
-      @i += 1; return Token.new(:ampersand, '&', start_i, start_i)
-    when '|'
-      @i += 1; return Token.new(:pipe, '|', start_i, start_i)
-    when '='
-      @i += 1; return Token.new(:assign, '=', start_i, start_i)
-    end
-
-    # unknown character
-    raise "Unexpected character #{ch.inspect} at index #{start_i}"
+  # Returns true if the next character (one ahead) is a letter or underscore
+  def has_letter2
+    return false if @position + 1 >= @source.length
+    ch = @source[@position + 1]
+    (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_'
   end
 
-  def lex_string(start_i)
-    @i += 1 # consume opening quote
-    while @i < @source.length && @source[@i] != '"'
-      @i += 1
-    end
-    raise "Unterminated string literal starting at index #{start_i}" if @i >= @source.length
-    @i += 1 # consume closing quote
-    end_i = @i - 1
-    text  = @source[start_i..end_i]
-    Token.new(:string_literal, text, start_i, end_i)
+  # Returns true if the current character is whitespace
+  def has_whitespace
+    return false if @position >= @source.length
+    ch = @source[@position]
+    ch == ' ' || ch == "\t" || ch == "\n" || ch == "\r"
   end
 
-  def lex_number(start_i)
-    # consume digits
-    @i += 1 while @i < @source.length && @source[@i] =~ /[0-9]/
-
-    # check for decimal point followed by more digits to float
-    if @i < @source.length && @source[@i] == '.' && @source[@i + 1] =~ /[0-9]/
-      @i += 1 # consume "."
-      @i += 1 while @i < @source.length && @source[@i] =~ /[0-9]/
-      end_i = @i - 1
-      Token.new(:float_literal, @source[start_i..end_i], start_i, end_i)
-    else
-      end_i = @i - 1
-      Token.new(:integer_literal, @source[start_i..end_i], start_i, end_i)
-    end
+  # Consumes the current character into the buffer and advances
+  def capture
+    @buffer += @source[@position]
+    @position += 1
   end
 
-  def lex_word(start_i)
-    @i += 1 while @i < @source.length && @source[@i] =~ /[a-zA-Z0-9_]/
-    end_i  = @i - 1
-    text   = @source[start_i..end_i]
-    type   = KEYWORDS.fetch(text, :identifier)
-    Token.new(type, text, start_i, end_i)
+  # Builds a Token from the buffer, then clears the buffer and returns the token
+  # start_index is @start (set before the first capture of this token)
+  # end_index is @position - 1 (the last character just captured)
+  def emit_token(type)
+    token = Token.new(type, @buffer, @start, @position - 1)
+    @buffer = ""
+    token
   end
 
-  def lex_dot_cast(start_i)
-    @i += 1 # consume "."
-    word_start = @i
-    @i += 1 while @i < @source.length && @source[@i] =~ /[a-zA-Z0-9_]/
-    end_i = @i - 1
-    text  = @source[start_i..end_i]   # example ".to_i"
-    case text
-    when '.to_i'
-      Token.new(:to_i, text, start_i, end_i)
-    when '.to_f'
-      Token.new(:to_f, text, start_i, end_i)
-    else
-      raise "Unknown postfix cast #{text.inspect} at index #{start_i}"
-    end
-  end
 end

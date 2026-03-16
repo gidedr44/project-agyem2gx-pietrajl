@@ -2,18 +2,39 @@ require_relative 'Nodes'
 
 class Parser
 
+  # Maps token type => node class for each group of left-associative binary operators
+  # Using a hash here avoids repeating the same if/elsif chain in every level method
+  # Each level method just looks up the current token in its table
+
+  LEVEL0_OPS = { or: Or }
+  LEVEL1_OPS = { and: And }
+  LEVEL2_OPS = { eq: Equals,
+                 neq: NotEquals }
+  LEVEL3_OPS = { lt: LessThan,
+                 lte: LessThanOrEqual,
+                 gt: GreaterThan,
+                 gte: GreaterThanOrEqual }
+  LEVEL4_OPS = { pipe: BitwiseOr,
+                 caret: BitwiseXor }
+  LEVEL5_OPS = { ampersand: BitwiseAnd }
+  LEVEL6_OPS = { left_shift:  LeftShift,
+                 right_shift: RightShift }
+  LEVEL7_OPS = { plus: Add,
+                 minus: Subtract }
+  LEVEL8_OPS = { star: Multiply,
+                 slash: Divide,
+                 percent: Modulo }
+
   def initialize(tokens)
     @tokens = tokens
-    @pos    = 0
+    @i      = 0
   end
 
-  # public entry point 
-
-  # Parse the full token stream and return the root AST node.
+  # Runs through the tokens and returns the root of the AST
   def parse
     node = block
-    unless @pos >= @tokens.length
-      tok = current
+    if @i < @tokens.length
+      tok = @tokens[@i]
       raise "Unexpected token #{tok.text.inspect} at index #{tok.start_index}"
     end
     node
@@ -21,220 +42,198 @@ class Parser
 
   private
 
-  # cursor helpers 
-
-  def current
-    @tokens[@pos]
-  end
+  # utility methods
 
   # Returns true if the current token has the given type.
-  def has?(type)
-    @pos < @tokens.length && current.type == type
+  def has(type)
+    @i < @tokens.length && @tokens[@i].type == type
   end
 
-  # Advance and return the consumed token.
+  # Returns the current token and moves forward one token
   def advance
-    tok  = @tokens[@pos]
-    @pos += 1
+    tok = @tokens[@i]
+    @i += 1
     tok
   end
 
-  # Consume a token of the expected type or raise a descriptive error.
+  # Consumes a token of the expected type, or raises a clear error
   def expect(type)
-    unless has?(type)
-      if @pos >= @tokens.length
-        raise "Expected #{type} but reached end of input"
-      else
-        tok = current
-        raise "Expected #{type} but found #{tok.text.inspect} at index #{tok.start_index}"
-      end
+    if has(type)
+      advance
+    elsif @i >= @tokens.length
+      raise "Expected #{type} but reached end of input"
+    else
+      tok = @tokens[@i]
+      raise "Expected #{type} but found #{tok.text.inspect} at index #{tok.start_index}"
     end
-    advance
   end
 
-  # grammar rules 
+  # grammar rules
 
-  # <block> ::= <statement> ( ";" <statement> )*
+  # block = statement ";" block
+  #       | statement
   def block
     stmts = [statement]
-    while has?(:semicolon)
-      advance   # consume ";"
+    while has(:semicolon)
+      advance  # eat the ";"
       stmts << statement
     end
     return stmts[0] if stmts.length == 1
     Block.new(stmts)
   end
 
-  # <statement> ::= <print_stmt> | <assign_stmt> | <expression>
+  # statement = "print" expression
+  #           | IDENTIFIER "=" expression
+  #           | expression
   def statement
-    if has?(:print)
-      print_stmt
-    elsif has?(:identifier) && @pos + 1 < @tokens.length && @tokens[@pos + 1].type == :assign
-      assign_stmt
+    if has(:print)
+      advance
+      Print.new(expression)
+    elsif has(:identifier) && @i + 1 < @tokens.length && @tokens[@i + 1].type == :assign
+      id_tok = advance   # eat the identifier
+      advance            # eat the "="
+      Assignment.new(expression, id_tok.text)
     else
       expression
     end
   end
 
-  # <print_stmt> ::= "print" <expression>
-  def print_stmt
-    tok   = expect(:print)
-    start = tok.start_index
-    expr  = expression
-    Print.new(expr)
-  end
-
-  # <assign_stmt> ::= IDENTIFIER "=" <expression>
-  def assign_stmt
-    id_tok = expect(:identifier)
-    expect(:assign)
-    expr   = expression
-    Assignment.new(expr, id_tok.text)
-  end
-
-  # <expression> ::= <level0>
+  # expression = level0
   def expression
     level0
   end
 
-  # level0: || (left-associative)
+  # each method follows the same pattern from the lecture:
+  #   1 call the next level down to get the left side
+  #   2 loop while the current token is one of our operators
+  #   3 look up the node class in the hash, build the node, accumulate into left
+  # This replaces the if/elsif chain we would otherwise need in each method.
+
+  # level0 = level0 "||" level1 | level1
   def level0
     left = level1
-    while has?(:or)
-      op    = advance
+    while LEVEL0_OPS.key?(@tokens[@i]&.type)
+      op = advance
       right = level1
-      left  = Or.new(left, right, left.start_index, right.end_index)
+      left  = LEVEL0_OPS[op.type].new(left, right, left.start_index, right.end_index)
     end
     left
   end
 
-  # level1: && (left-associative)
+  # level1 = level1 "&&" level2 | level2
   def level1
     left = level2
-    while has?(:and)
-      op    = advance
+    while LEVEL1_OPS.key?(@tokens[@i]&.type)
+      op = advance
       right = level2
-      left  = And.new(left, right, left.start_index, right.end_index)
+      left  = LEVEL1_OPS[op.type].new(left, right, left.start_index, right.end_index)
     end
     left
   end
 
-  # level2: == != (left-associative)
+  # level2 = level2 "==" level3 | level2 "!=" level3 | level3
   def level2
     left = level3
-    while has?(:eq) || has?(:neq)
-      op    = advance
+    while LEVEL2_OPS.key?(@tokens[@i]&.type)
+      op = advance
       right = level3
-      klass = op.type == :eq ? Equals : NotEquals
-      left  = klass.new(left, right, left.start_index, right.end_index)
+      left  = LEVEL2_OPS[op.type].new(left, right, left.start_index, right.end_index)
     end
     left
   end
 
-  # level3: < <= > >= (left-associative)
+  # level3 = level3 "<" level4 | level3 "<=" level4 | ... | level4
   def level3
     left = level4
-    while has?(:lt) || has?(:lte) || has?(:gt) || has?(:gte)
-      op    = advance
+    while LEVEL3_OPS.key?(@tokens[@i]&.type)
+      op = advance
       right = level4
-      klass = case op.type
-              when :lt  then LessThan
-              when :lte then LessThanOrEqual
-              when :gt  then GreaterThan
-              when :gte then GreaterThanOrEqual
-              end
-      left  = klass.new(left, right, left.start_index, right.end_index)
+      left  = LEVEL3_OPS[op.type].new(left, right, left.start_index, right.end_index)
     end
     left
   end
 
-  # level4: | ^ (left-associative)
+  # level4 = level4 "|" level5 | level4 "^" level5 | level5
   def level4
     left = level5
-    while has?(:pipe) || has?(:caret)
+    while LEVEL4_OPS.key?(@tokens[@i]&.type)
       op    = advance
       right = level5
-      klass = op.type == :pipe ? BitwiseOr : BitwiseXor
-      left  = klass.new(left, right, left.start_index, right.end_index)
+      left  = LEVEL4_OPS[op.type].new(left, right, left.start_index, right.end_index)
     end
     left
   end
 
-  # level5: & (left-associative)
+  # level5 = level5 "&" level6 | level6
   def level5
     left = level6
-    while has?(:ampersand)
-      advance
+    while LEVEL5_OPS.key?(@tokens[@i]&.type)
+      op    = advance
       right = level6
-      left  = BitwiseAnd.new(left, right, left.start_index, right.end_index)
+      left  = LEVEL5_OPS[op.type].new(left, right, left.start_index, right.end_index)
     end
     left
   end
 
-  # level6: << >> (left-associative)
+  # level6 = level6 "<<" level7 | level6 ">>" level7 | level7
   def level6
     left = level7
-    while has?(:left_shift) || has?(:right_shift)
+    while LEVEL6_OPS.key?(@tokens[@i]&.type)
       op    = advance
       right = level7
-      klass = op.type == :left_shift ? LeftShift : RightShift
-      left  = klass.new(left, right, left.start_index, right.end_index)
+      left  = LEVEL6_OPS[op.type].new(left, right, left.start_index, right.end_index)
     end
     left
   end
 
-  # level7: + - (left-associative)
+  # level7 = level7 "+" level8 | level7 "-" level8 | level8
   def level7
     left = level8
-    while has?(:plus) || has?(:minus)
+    while LEVEL7_OPS.key?(@tokens[@i]&.type)
       op    = advance
       right = level8
-      klass = op.type == :plus ? Add : Subtract
-      left  = klass.new(left, right, left.start_index, right.end_index)
+      left  = LEVEL7_OPS[op.type].new(left, right, left.start_index, right.end_index)
     end
     left
   end
 
-  # level8: * / % (left-associative)
+  # level8 = level8 "*" level9 | level8 "/" level9 | level8 "%" level9 | level9
   def level8
     left = level9
-    while has?(:star) || has?(:slash) || has?(:percent)
+    while LEVEL8_OPS.key?(@tokens[@i]&.type)
       op    = advance
       right = level9
-      klass = case op.type
-              when :star    then Multiply
-              when :slash   then Divide
-              when :percent then Modulo
-              end
-      left  = klass.new(left, right, left.start_index, right.end_index)
+      left  = LEVEL8_OPS[op.type].new(left, right, left.start_index, right.end_index)
     end
     left
   end
 
-  # level9: ** (right-associative — direct recursion is safe)
+  # level9 = level10 "**" level9 | level10
+  # Right-associative — safe to recurse directly, no infinite recursion risk.
   def level9
     base = level10
-    if has?(:double_star)
+    if has(:double_star)
       advance
-      exp  = level9   # right-recursive
+      exp = level9  # recurse right
       Exponentiate.new(base, exp, base.start_index, exp.end_index)
     else
       base
     end
   end
 
-  # level10: unary prefix - ! ~ (right-associative)
+  # level10 = "-" level10 | "!" level10 | "~" level10 | level11
+  # Right-associative unary — also safe to recurse directly.
   def level10
-    if has?(:minus)
-      tok  = advance
+    if has(:minus)
+      tok   = advance
       inner = level10
       Negate.new(inner, tok.start_index, inner.end_index)
-    elsif has?(:bang)
-      tok  = advance
+    elsif has(:bang)
+      tok   = advance
       inner = level10
       Not.new(inner, tok.start_index, inner.end_index)
-    elsif has?(:tilde)
-      tok  = advance
+    elsif has(:tilde)
+      tok   = advance
       inner = level10
       BitwiseNot.new(inner, tok.start_index, inner.end_index)
     else
@@ -242,64 +241,61 @@ class Parser
     end
   end
 
-  # level11: postfix cast .to_i / .to_f
+  # level11 = levelN ".to_i" | levelN ".to_f" | levelN
   def level11
-    node = level12
-    if has?(:to_i)
-      tok  = advance
+    node = levelN
+    if has(:to_i)
+      tok = advance
       FloatToInt.new(node, node.start_index, tok.end_index)
-    elsif has?(:to_f)
-      tok  = advance
+    elsif has(:to_f)
+      tok = advance
       IntToFloat.new(node, node.start_index, tok.end_index)
     else
       node
     end
   end
 
-  # level12: atoms
-  def level12
-    tok = current
-
-    if tok.nil?
+  # levelN = INTEGER | FLOAT | "true" | "false" | "null" | IDENTIFIER | "(" expression ")"
+  def levelN
+    if @i >= @tokens.length
       raise "Unexpected end of input — expected an expression"
     end
 
-    case tok.type
+    tok = @tokens[@i]
 
-    when :integer_literal
+    if has(:integer_literal)
       advance
       Int_Primitive.new(tok.text.to_i, tok.start_index, tok.end_index)
 
-    when :float_literal
+    elsif has(:float_literal)
       advance
       Float_Primitive.new(tok.text.to_f, tok.start_index, tok.end_index)
 
-    when :true_literal
+    elsif has(:true_literal)
       advance
       Boolean_Primitive.new(true, tok.start_index, tok.end_index)
 
-    when :false_literal
+    elsif has(:false_literal)
       advance
       Boolean_Primitive.new(false, tok.start_index, tok.end_index)
 
-    when :null_literal
+    elsif has(:null_literal)
       advance
       Null_Primitive.new(tok.start_index, tok.end_index)
 
-    when :string_literal
+    elsif has(:string_literal)
       advance
-      # Strip surrounding quotes to get the raw string value
-      raw = tok.text[1..-2]
+      raw = tok.text[1..-2] # strip surrounding quotes
       String_Primitive.new(raw, tok.start_index, tok.end_index)
 
-    when :identifier
+    elsif has(:identifier)
       advance
       Variable.new(tok.text, tok.start_index, tok.end_index)
 
-    when :lparen
-      advance  # consume '('
+    elsif has(:lparen)
+      advance # eat "("
       inner = expression
-      expect(:rparen)
+      expect(:rparen) # eat ")" or raise an error
       inner
 
     else
