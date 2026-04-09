@@ -103,6 +103,18 @@ class Parser
     level0
   end
 
+  # LEFT-ASSOCIATIVE helper function
+  # ops represents the LEVEL(?)_OPS hash for the cur level
+  def left_associative(ops, next_lvl)
+    left = next_lvl.call # parse left-hand side first
+    while ops.key?(@tokens[@i]&.type) # loop as long as we see an op of that level
+      op    = advance # eat the op token
+      right = next_lvl.call # parse the right-hand side next
+      left  = ops[op.type].new(left, right, left.start_index, right.end_index) # absorb them
+    end
+    left # return the fully accumulated node
+  end
+
   # each method follows the same pattern from the lecture:
   #   1 call the next level down to get the left side
   #   2 loop while the current token is one of our operators
@@ -110,103 +122,31 @@ class Parser
   # This replaces the if/elsif chain we would otherwise need in each method.
 
   # level0 = level0 "||" level1 | level1
-  def level0
-    left = level1
-    while LEVEL0_OPS.key?(@tokens[@i]&.type)
-      op = advance
-      right = level1
-      left  = LEVEL0_OPS[op.type].new(left, right, left.start_index, right.end_index)
-    end
-    left
-  end
+  def level0 = left_associative(LEVEL0_OPS, method(:level1))
 
   # level1 = level1 "&&" level2 | level2
-  def level1
-    left = level2
-    while LEVEL1_OPS.key?(@tokens[@i]&.type)
-      op = advance
-      right = level2
-      left  = LEVEL1_OPS[op.type].new(left, right, left.start_index, right.end_index)
-    end
-    left
-  end
+  def level1 = left_associative(LEVEL1_OPS, method(:level2))
 
   # level2 = level2 "==" level3 | level2 "!=" level3 | level3
-  def level2
-    left = level3
-    while LEVEL2_OPS.key?(@tokens[@i]&.type)
-      op = advance
-      right = level3
-      left  = LEVEL2_OPS[op.type].new(left, right, left.start_index, right.end_index)
-    end
-    left
-  end
+  def level2 = left_associative(LEVEL2_OPS, method(:level3))
 
   # level3 = level3 "<" level4 | level3 "<=" level4 | ... | level4
-  def level3
-    left = level4
-    while LEVEL3_OPS.key?(@tokens[@i]&.type)
-      op = advance
-      right = level4
-      left  = LEVEL3_OPS[op.type].new(left, right, left.start_index, right.end_index)
-    end
-    left
-  end
+  def level3 = left_associative(LEVEL3_OPS, method(:level4))
 
   # level4 = level4 "|" level5 | level4 "^" level5 | level5
-  def level4
-    left = level5
-    while LEVEL4_OPS.key?(@tokens[@i]&.type)
-      op    = advance
-      right = level5
-      left  = LEVEL4_OPS[op.type].new(left, right, left.start_index, right.end_index)
-    end
-    left
-  end
+  def level4 = left_associative(LEVEL4_OPS, method(:level5))
 
   # level5 = level5 "&" level6 | level6
-  def level5
-    left = level6
-    while LEVEL5_OPS.key?(@tokens[@i]&.type)
-      op    = advance
-      right = level6
-      left  = LEVEL5_OPS[op.type].new(left, right, left.start_index, right.end_index)
-    end
-    left
-  end
+  def level5 = left_associative(LEVEL5_OPS, method(:level6))
 
   # level6 = level6 "<<" level7 | level6 ">>" level7 | level7
-  def level6
-    left = level7
-    while LEVEL6_OPS.key?(@tokens[@i]&.type)
-      op    = advance
-      right = level7
-      left  = LEVEL6_OPS[op.type].new(left, right, left.start_index, right.end_index)
-    end
-    left
-  end
+  def level6 = left_associative(LEVEL6_OPS, method(:level7))
 
   # level7 = level7 "+" level8 | level7 "-" level8 | level8
-  def level7
-    left = level8
-    while LEVEL7_OPS.key?(@tokens[@i]&.type)
-      op    = advance
-      right = level8
-      left  = LEVEL7_OPS[op.type].new(left, right, left.start_index, right.end_index)
-    end
-    left
-  end
+  def level7 = left_associative(LEVEL7_OPS, method(:level8))
 
   # level8 = level8 "*" level9 | level8 "/" level9 | level8 "%" level9 | level9
-  def level8
-    left = level9
-    while LEVEL8_OPS.key?(@tokens[@i]&.type)
-      op    = advance
-      right = level9
-      left  = LEVEL8_OPS[op.type].new(left, right, left.start_index, right.end_index)
-    end
-    left
-  end
+  def level8 = left_associative(LEVEL8_OPS, method(:level9))
 
   # level9 = level10 "**" level9 | level10
   # Right-associative — safe to recurse directly, no infinite recursion risk.

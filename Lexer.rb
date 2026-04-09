@@ -9,6 +9,37 @@ class Lexer
     'print' => :print,
   }
 
+  TWO_CHAR_OPS = {
+    '**' => :double_star,
+    '<<' => :left_shift,
+    '>>' => :right_shift,
+    '<=' => :lte,
+    '>=' => :gte,
+    '==' => :eq,
+    '!=' => :neq,
+    '&&' => :and,
+    '||' => :or,
+  }
+
+  ONE_CHAR_OPS = {
+    '+' => :plus,
+    '-' => :minus,
+    '*' => :star,
+    '/' => :slash,
+    '%' => :percent,
+    '<' => :lt,
+    '>' => :gt,
+    '!' => :bang,
+    '&' => :ampersand,
+    '|' => :pipe,
+    '^' => :caret,
+    '~' => :tilde,
+    '=' => :assign,
+    '(' => :lparen,
+    ')' => :rparen,
+    ';' => :semicolon,
+  }
+
   def initialize(source)
     @source   = source
     @position = 0
@@ -30,237 +61,107 @@ class Lexer
 
       @start = @position  # mark where this token begins
 
-      # string literal
-      if has('"')
-        capture           # opening quote
-        while @position < @source.length && !has('"')
-          capture
+      # go through and check using all helper functions
+      # each helper consumes characters, fills the buffer, and returns a token
+      token = 
+        if has('"') then lex_string
+        elsif has_digit then lex_number
+        elsif has_letter then lex_identifier
+        elsif has('.') && has_letter(1) then lex_cast
+        else lex_operator
         end
-        if @position >= @source.length
-          raise "Unterminated string literal starting at index #{@start}"
-        end
-        capture           # closing quote
-        token = emit_token(:string_literal)
-        tokens.push(token)
-
-      # number: integer or float
-      elsif has_digit
-        while has_digit
-          capture
-        end
-        if has('.') && has_digit2
-          capture         # consume the '.'
-          while has_digit
-            capture
-          end
-          token = emit_token(:float_literal)
-          tokens.push(token)
-        else
-          token = emit_token(:integer_literal)
-          tokens.push(token)
-        end
-
-      # identifier or keyword
-      elsif has_letter
-        while has_letter || has_digit
-          capture
-        end
-        # check if the buffered word is a keyword
-        word = @buffer
-        type = KEYWORDS.fetch(word, :identifier)
-        token = emit_token(type)
-        tokens.push(token)
-
-      # dot cast: .to_i or .to_f
-      elsif has('.') && has_letter2
-        capture           # consume '.'
-        while has_letter || has_digit
-          capture
-        end
-        case @buffer
-        when '.to_i'
-          token = emit_token(:to_i)
-          tokens.push(token)
-        when '.to_f'
-          token = emit_token(:to_f)
-          tokens.push(token)
-        else
-          raise "Unknown cast #{@buffer.inspect} at index #{@start}"
-        end
-
-      # two-character operators — check the second character before capturing
-      elsif has('*') && has2('*')
-        capture; capture
-        token = emit_token(:double_star)
-        tokens.push(token)
-
-      elsif has('<') && has2('<')
-        capture; capture
-        token = emit_token(:left_shift)
-        tokens.push(token)
-
-      elsif has('>') && has2('>')
-        capture; capture
-        token = emit_token(:right_shift)
-        tokens.push(token)
-
-      elsif has('<') && has2('=')
-        capture; capture
-        token = emit_token(:lte)
-        tokens.push(token)
-
-      elsif has('>') && has2('=')
-        capture; capture
-        token = emit_token(:gte)
-        tokens.push(token)
-
-      elsif has('=') && has2('=')
-        capture; capture
-        token = emit_token(:eq)
-        tokens.push(token)
-
-      elsif has('!') && has2('=')
-        capture; capture
-        token = emit_token(:neq)
-        tokens.push(token)
-
-      elsif has('&') && has2('&')
-        capture; capture
-        token = emit_token(:and)
-        tokens.push(token)
-
-      elsif has('|') && has2('|')
-        capture; capture
-        token = emit_token(:or)
-        tokens.push(token)
-
-      # single-character operators and punctuation
-      elsif has('+')
-        capture
-        token = emit_token(:plus)
-        tokens.push(token)
-
-      elsif has('-')
-        capture
-        token = emit_token(:minus)
-        tokens.push(token)
-
-      elsif has('*')
-        capture
-        token = emit_token(:star)
-        tokens.push(token)
-
-      elsif has('/')
-        capture
-        token = emit_token(:slash)
-        tokens.push(token)
-
-      elsif has('%')
-        capture
-        token = emit_token(:percent)
-        tokens.push(token)
-
-      elsif has('<')
-        capture
-        token = emit_token(:lt)
-        tokens.push(token)
-
-      elsif has('>')
-        capture
-        token = emit_token(:gt)
-        tokens.push(token)
-
-      elsif has('!')
-        capture
-        token = emit_token(:bang)
-        tokens.push(token)
-
-      elsif has('&')
-        capture
-        token = emit_token(:ampersand)
-        tokens.push(token)
-
-      elsif has('|')
-        capture
-        token = emit_token(:pipe)
-        tokens.push(token)
-
-      elsif has('^')
-        capture
-        token = emit_token(:caret)
-        tokens.push(token)
-
-      elsif has('~')
-        capture
-        token = emit_token(:tilde)
-        tokens.push(token)
-
-      elsif has('=')
-        capture
-        token = emit_token(:assign)
-        tokens.push(token)
-
-      elsif has('(')
-        capture
-        token = emit_token(:lparen)
-        tokens.push(token)
-
-      elsif has(')')
-        capture
-        token = emit_token(:rparen)
-        tokens.push(token)
-
-      elsif has(';')
-        capture
-        token = emit_token(:semicolon)
-        tokens.push(token)
-
-      else
-        raise "Unexpected character #{@source[@position].inspect} at index #{@position}"
-      end
-
+      
+      tokens.push(token)
     end
 
     tokens
+
   end
 
-  #helper methods 
+  # --- LEXER helper methods ---
 
-  # Returns true if the current character equals ch
-  def has(ch)
-    @position < @source.length && @source[@position] == ch
+  # Consumes a ", raises an error if the string is never closed with another "
+  def lex_string
+    capture # eat opening "
+    while @position < @source.length && !has('"')
+      capture # eat everything inside
+    end
+    raise "Unterminated string literal starting at index #{@start}" if @position >= @source.length
+    capture # eat the closing "
+    emit_token(:string_literal)
   end
 
-  # Returns true if the next character (one ahead) equals ch
-  def has2(ch)
-    @position + 1 < @source.length && @source[@position + 1] == ch
+  # Consumes an integer or float literal
+  def lex_number
+    capture while has_digit # eat all leading digits
+    if has('.') && has_digit(1)
+      capture # eat .
+      capture while has_digit # eat rest of the float's fractional digits
+      emit_token(:float_literal)
+    else
+      emit_token(:integer_literal) # if it doesn't have a . then its an integer
+    end
   end
 
-  # Returns true if the current character is a digit
-  def has_digit
-    return false if @position >= @source.length
-    ch = @source[@position]
-    ch >= '0' && ch <= '9'
+  # Consumes an identifier or keyword
+  def lex_identifier
+    capture while has_letter || has_digit # eat the full thing
+    type = KEYWORDS.fetch(@buffer, :identifier) # keyword or identifier
+    emit_token(type)
   end
 
-  # Returns true if the next character (one ahead) is a digit
-  def has_digit2
-    return false if @position + 1 >= @source.length
-    ch = @source[@position + 1]
+  # Consumes a dot-cast expression (.to_i or .to_f)
+  def lex_cast
+    capture # eat the .
+    capture while has_letter || has_digit # eat the method name
+    case @buffer
+    when '.to_i' then emit_token(:to_i)
+    when '.to_f' then emit_token(:to_f)
+    else raise "Unknown cast #{@buffer.inspect} at index #{@start}"
+    end
+  end
+
+  # Consumes an operator token by checking the hash tables
+  # two-character operators like (**, ==) are tested first so they aren't treated as one-char operators
+  def lex_operator
+
+    two = @source[@position, 2] # 1. check the two-char table first
+    if TWO_CHAR_OPS.key?(two)
+      capture; capture # eat the double char op
+      return emit_token(TWO_CHAR_OPS[two])
+    end
+
+    one = @source[@position] # 2. check the one-char table last
+    if ONE_CHAR_OPS.key?(one)
+      capture # eat the single char op
+      return emit_token(ONE_CHAR_OPS[one])
+    end
+
+    # 3. if nothing matches raise an error
+    raise "Unexpected character #{one.inspect} at index #{@position}"
+  end
+
+  # --- INSPECTING helper methods ---
+
+  # Returns true if the current character at position + offset equals the ch
+  def has(ch, offset = 0)
+    idx = @position + offset
+    idx < @source.length && @source[idx] == ch
+  end
+
+  # Returns true if the current character at position + offset is a digit (0-9)
+  def has_digit(offset = 0)
+    idx = @position + offset
+    return false if idx >= @source.length
+    ch = @source[idx]
     ch >= '0' && ch <= '9'
   end
 
   # Returns true if the current character is a letter or underscore
-  def has_letter
-    return false if @position >= @source.length
-    ch = @source[@position]
-    (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_'
-  end
-
-  # Returns true if the next character (one ahead) is a letter or underscore
-  def has_letter2
-    return false if @position + 1 >= @source.length
-    ch = @source[@position + 1]
+  def has_letter(offset = 0)
+    idx = @position + offset
+    return false if idx >= @source.length
+    ch = @source[idx]
     (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_'
   end
 
