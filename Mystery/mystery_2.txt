@@ -1,0 +1,4 @@
+int int
+a b
+diff = a - b
+diff

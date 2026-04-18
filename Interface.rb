@@ -38,7 +38,7 @@ class Interface
     # converts them to the right primitive type before evaluation
     # the "actual" field is filled in after running the user's code
 
-    @user_code = "# write your solution code here\na" # the text currently in the editor
+    @user_code = "# write your solution code here\n" # the text currently in the editor
     @output = "Press Ctrl+R to run your code, Ctrl+A to add a test case, or Q to quit."
     @error = nil
 
@@ -186,6 +186,19 @@ class Interface
  
     when Integer   # special keys delivered as integers by curses keypad mode
       case ch
+      
+      when Curses::KEY_BACKSPACE, 127, 8 
+        if @editor_col > 0
+          lines[@editor_row][@editor_col - 1] = ''
+          @editor_col -= 1
+        elsif @editor_row > 0
+          prev_len = lines[@editor_row - 1].chomp.length
+          lines[@editor_row - 1] = lines[@editor_row - 1].chomp + (lines[@editor_row] || '')
+          lines.delete_at(@editor_row)
+          @editor_row -= 1
+          @editor_col = prev_len
+        end
+        @user_code = lines.join
  
       when Curses::KEY_UP
         @editor_row -= 1 if @editor_row > 0
@@ -353,15 +366,16 @@ class Interface
     #   int int
     #   sum = a + b
     #   sum / 2
-    lines       = File.readlines(file).map(&:chomp)
-    types_line  = lines[0].split  # ["int", "int"]
-    param_names = ('a'..).take(types_line.size).map(&:to_sym)  # [:a, :b]
-    implementation = lines[1..].join('; ') # "sum = a + b; sum / 2"
+    lines = File.readlines(file).map(&:chomp)
+    types_line  = lines[0].split                 # ["int", "int"]
+    param_names = lines[1].split.map(&:to_sym)   # [:a, :b]
+    # implementation starts at line 3 (index 2)
+    implementation = lines[2..-1].join('; ')     # "sum = a + b; sum / 2"
     {
       param_names: param_names,
       param_types: types_line,
       reference:   implementation,
-      path:        file  # kept so draw_table can show the filename
+      path:        file
     }
   end
 
@@ -396,7 +410,7 @@ class Interface
     @table_win.setpos(1, 0)
     @table_win.attron(color_pair(5)) do
       header = pnames.map { |p| p.to_s.ljust(col_w) }.join('')
-      header += "expected".ljust(col_w) + "actual".ljust(col_w)
+      header += "expected".ljust(col_w) + "  " + "actual".ljust(col_w)
       @table_win.addstr(header.ljust(@width / 2, ' '))
     end
  
@@ -436,23 +450,27 @@ class Interface
     @input_win.attron(color_pair(2)) do
       @input_win.addstr(" Controls".ljust(@width - @width / 2, ' '))
     end
+
+    # push row down one to meet with other lines
+    @input_win.setpos(1, 0)
+    @input_win.addstr(" ".ljust(@width - @width / 2, ' '))
  
     # divider under the title
-    @input_win.setpos(1, 0)
+    @input_win.setpos(2, 0)
     @input_win.addstr("\u2500" * (@width - @width / 2))
  
     # keybinding reminder
-    @input_win.setpos(2, 1)
-    @input_win.addstr("Ctrl+A  add test case")
     @input_win.setpos(3, 1)
-    @input_win.addstr("Ctrl+R  run code")
+    @input_win.addstr("Ctrl+A  add test case")
     @input_win.setpos(4, 1)
+    @input_win.addstr("Ctrl+R  run code")
+    @input_win.setpos(5, 1)
     @input_win.addstr("Q       quit")
  
     # mystery function signature so the user knows their variable names and types
-    @input_win.setpos(6, 0)
-    @input_win.attron(color_pair(1)) { @input_win.addstr(" Params: #{@mystery[:param_names].join(', ')}") }
     @input_win.setpos(7, 0)
+    @input_win.attron(color_pair(1)) { @input_win.addstr(" Params: #{@mystery[:param_names].join(', ')}") }
+    @input_win.setpos(8, 0)
     @input_win.attron(color_pair(1)) { @input_win.addstr(" Types:  #{@mystery[:param_types].join(', ')}") }
   end
 

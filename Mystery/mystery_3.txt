@@ -1,0 +1,4 @@
+int int
+a b
+prod = a * b
+prod

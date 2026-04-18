@@ -1,0 +1,4 @@
+int int
+a b
+sum = a + b
+sum * 2

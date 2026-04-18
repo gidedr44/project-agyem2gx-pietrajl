@@ -1,0 +1,4 @@
+int int int
+a b c
+total = a + b + c
+total / 3
