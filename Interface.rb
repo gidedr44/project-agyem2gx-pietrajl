@@ -403,7 +403,7 @@ class Interface
     # title - shows which mystery file is loaded
     @table_win.setpos(0, 0)
     @table_win.attron(color_pair(1)) do
-      @table_win.addstr(" Test Cases — #{File.basename(@mystery[:path])}".ljust(@width / 2, ' '))
+      @table_win.addstr("#{File.basename(@mystery[:path])} loaded".ljust(@width / 2, ' '))
     end
  
     # column header row: "a       b       expected  actual"
@@ -446,14 +446,10 @@ class Interface
   def draw_input_hint # draws the controls reference and mystery function info in the top-right window
     @input_win.clear
  
-    @input_win.setpos(0, 0)
+    @input_win.setpos(1, 0)
     @input_win.attron(color_pair(2)) do
       @input_win.addstr(" Controls".ljust(@width - @width / 2, ' '))
     end
-
-    # push row down one to meet with other lines
-    @input_win.setpos(1, 0)
-    @input_win.addstr(" ".ljust(@width - @width / 2, ' '))
  
     # divider under the title
     @input_win.setpos(2, 0)
