@@ -288,22 +288,22 @@ class Interface
       # keep reading keys until the user presses ENTER for this field
       loop do
         @input_win.clear
-        @input_win.setpos(0, 0)
+        @input_win.setpos(1, 0)
         @input_win.attron(color_pair(2)) do
           @input_win.addstr(" Add Test Case  [Enter]=next".ljust(@width - @width / 2, ' '))
         end
-        @input_win.setpos(1, 0)
-        @input_win.addstr("\u2500" * (@width - @width / 2))
+        @input_win.setpos(2, 0)
+        @input_win.addstr("\u2500" * (@width - @width / 2 - 1))
  
         # show params already confirmed above the current prompt so the user
         # can see what they have entered so far
         params.each_with_index do |(pname, pval), j|
-          @input_win.setpos(j + 2, 1)
+          @input_win.setpos(j + 3, 2)
           @input_win.addstr("#{pname}: #{pval}".ljust(@width - @width / 2 - 2, ' '))
         end
  
         # current field prompt with the growing buffer
-        @input_win.setpos(params.size + 2, 1)
+        @input_win.setpos(params.size + 3, 1)
         @input_win.addstr("#{name} (#{type}): #{buffer}")
         @input_win.refresh   # must refresh this window individually here because
                               # we are inside a nested loop, not inside draw_all
@@ -447,9 +447,9 @@ class Interface
  
     # title - shows which mystery file is loaded
     @table_win.setpos(0, 0)
-    @table_win.attron(color_pair(1)) do
-      @table_win.addstr("#{File.basename(@mystery[:path])} loaded".ljust(@width / 2, ' '))
-    end
+    #@table_win.attron(color_pair(1)) do
+    #  @table_win.addstr("#{File.basename(@mystery[:path])} loaded".ljust(@width / 2, ' '))
+    #end
  
     # column header row: "a       b       expected  actual"
     @table_win.setpos(1, 0)
@@ -498,7 +498,7 @@ class Interface
  
     # divider under the title
     @input_win.setpos(2, 0)
-    @input_win.addstr("\u2500" * (@width - @width / 2))
+    @input_win.addstr("\u2500" * (@width - @width / 2 - 1))
  
     # keybinding reminder
     @input_win.setpos(3, 1)
