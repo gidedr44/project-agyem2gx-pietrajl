@@ -187,7 +187,7 @@ class Interface
     when Integer   # special keys delivered as integers by curses keypad mode
       case ch
       
-      when Curses::KEY_BACKSPACE, 127, 8 
+      when Curses::KEY_BACKSPACE, 127, 8
         if @editor_col > 0
           lines[@editor_row][@editor_col - 1] = ''
           @editor_col -= 1
@@ -199,6 +199,15 @@ class Interface
           @editor_col = prev_len
         end
         @user_code = lines.join
+
+      when 10   # ENTER
+        before = lines[@editor_row] ? lines[@editor_row][0, @editor_col] : ''
+        after  = lines[@editor_row] ? lines[@editor_row][@editor_col..] || '' : ''
+        lines[@editor_row] = before + "\n"
+        lines.insert(@editor_row + 1, after)
+        @user_code = lines.join
+        @editor_row += 1
+        @editor_col = 0
  
       when Curses::KEY_UP
         @editor_row -= 1 if @editor_row > 0
@@ -392,6 +401,7 @@ class Interface
     @input_win.refresh
     @editor_win.refresh
     @output_win.refresh
+    @editor_win.setpos(@editor_row + 1, @editor_col + 2)
   end
 
   # DRAW TABLE
