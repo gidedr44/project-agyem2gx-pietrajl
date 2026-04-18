@@ -130,7 +130,9 @@ class Interface
  
       when 1                    # keycode 1  = Ctrl+A (add new case)
         collect_new_case
- 
+      when Curses::KEY_RESIZE     # Terminal resized
+        recreate_windows          # Window resizing
+        draw_all                  # Force immediate redraw
       else
         # any other key is treated as editor input
         # enter to add a new line, or arrow keys to move the cursor
@@ -240,6 +242,39 @@ class Interface
         end
       end
     end
+  end
+
+  def recreate_windows
+    # Close old windows (ignore errors if already closed)
+    [@table_win, @input_win, @editor_win, @output_win].each do |w|
+      w.close rescue nil
+    end
+
+    # Get new terminal dimensions
+    @height = lines
+    @width  = cols
+
+    # Recalculate layout (same as in initialize)
+    @table_h = 10
+    @input_h = @table_h
+    @output_h = 5
+    @editor_h = @height - @table_h - @output_h
+
+    # Validate size again
+    if @editor_h < 3 || @width < 40
+      close_screen
+      abort "Terminal too small after resize."
+    end
+
+    half = @width / 2
+    @table_win = Window.new(@table_h, half, 0, 0)
+    @input_win = Window.new(@input_h, half, 0, half)
+    @editor_win = Window.new(@editor_h, @width, @table_h, 0)
+    @output_win = Window.new(@output_h, @width, @table_h + @editor_h, 0)
+
+    # Re‑enable keypad for input windows
+    @editor_win.keypad(true)
+    @input_win.keypad(true)
   end
 
   # ADDING A NEW TEST CASE
