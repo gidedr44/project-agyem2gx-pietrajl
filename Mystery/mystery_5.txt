@@ -1,4 +1,4 @@
-int int int
+int float int
 a b c
-total = a + b + c
-total / 3
+sum = (a + c).to_f
+sum * b

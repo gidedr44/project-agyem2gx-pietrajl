@@ -30,6 +30,14 @@ end
 
 # MYSTERY SOLVER INTERFACE
 class Interface
+  # named constants for keycodes 
+  BACKSPACE = 127
+  ENTER = 10
+  CTRL_R = 18
+  CTRL_A = 1
+  CTRL_X = 24   # Ctrl+X quits
+  CTRL_D = 4    # Ctrl+D clears all test cases
+
   def initialize(mystery_file)
     @mystery = load_mystery(mystery_file) # load the mystery function
 
@@ -39,7 +47,7 @@ class Interface
     # the "actual" field is filled in after running the user's code
 
     @user_code = "# write your solution code here\n" # the text currently in the editor
-    @output = "Press Ctrl+R to run your code, Ctrl+A to add a test case, or Q to quit."
+    @output = "Press Ctrl+R to run, Ctrl+A to add, Ctrl+D to clear all, Ctrl+X to quit."
     @error = nil
 
     @print_output = "" # captures output from print statements in user code
@@ -82,7 +90,7 @@ class Interface
       abort "Terminal too narrow! —> need at least 40 columns (have #{@width})."
     end
 
-    half = @width / 2 # split the wdith in halt for the top two panels
+    half = @width / 2 # split the width in half for the top two panels
     @table_win = Window.new(@table_h, half, 0, 0) # test case table (top left)
     @input_win = Window.new(@input_h, half, 0, half) # controls panel (top right)
     @editor_win = Window.new(@editor_h, @width, @table_h, 0) # code editor (middle)
@@ -97,6 +105,9 @@ class Interface
     # col 0 is before the first character
     @editor_row = 0
     @editor_col = 0
+
+    # Maximum number of test cases that fit in the table
+    @max_test_cases = @table_h - 3
   end
 
   # RUNS IT ALL
@@ -122,23 +133,36 @@ class Interface
       ch = @editor_win.getch    # block here until the user presses a key
  
       case ch
-      when 'q', 'Q'
+      when CTRL_X               # Ctrl+X = quit
         break                   # exit the loop - run's ensure block cleans up
  
-      when 18                   # keycode 18 = Ctrl+R (run the user code)
+      when CTRL_R               # keycode 18 = Ctrl+R (run the user code)
         run_user_code
  
-      when 1                    # keycode 1  = Ctrl+A (add new case)
+      when CTRL_A               # keycode 1  = Ctrl+A (add new case)
         collect_new_case
-      when Curses::KEY_RESIZE     # Terminal resized
-        recreate_windows          # Window resizing
-        draw_all                  # Force immediate redraw
+
+      when CTRL_D               # Ctrl+D = clear all test cases
+        clear_all_cases
+ 
+      when Curses::KEY_RESIZE   # Terminal resized
+        recreate_windows        # Window resizing
+        draw_all                # Force immediate redraw
+ 
       else
         # any other key is treated as editor input
         # enter to add a new line, or arrow keys to move the cursor
         handle_editor_input(ch)
       end
     end
+  end
+
+  # Clears all test cases and updates the output message
+  def clear_all_cases
+    @test_cases = []
+    @error = nil
+    @output = "All test cases cleared. Press Ctrl+A to add new ones."
+    draw_all
   end
 
   # HANDLES EDITOR INPUT
@@ -150,7 +174,7 @@ class Interface
     case ch
     when String
  
-      if ch.ord == 127 || ch.ord == 8 # BACKSPACE
+      if ch.ord == BACKSPACE || ch.ord == 8 # BACKSPACE
         if @editor_col > 0
           # delete the character immediately to the left of the cursor
           lines[@editor_row][@editor_col - 1] = ''
@@ -166,7 +190,7 @@ class Interface
         end
         @user_code = lines.join
  
-      elsif ch.ord == 10   # ENTER / NEWLINE
+      elsif ch.ord == ENTER   # ENTER / NEWLINE
         # split the current line at the cursor position:
         #   before - stays on the current row (with a newline appended)
         #   after  - becomes the new row below
@@ -189,7 +213,7 @@ class Interface
     when Integer   # special keys delivered as integers by curses keypad mode
       case ch
       
-      when Curses::KEY_BACKSPACE, 127, 8
+      when Curses::KEY_BACKSPACE, BACKSPACE, 8
         if @editor_col > 0
           lines[@editor_row][@editor_col - 1] = ''
           @editor_col -= 1
@@ -202,7 +226,7 @@ class Interface
         end
         @user_code = lines.join
 
-      when 10   # ENTER
+      when ENTER   # ENTER
         before = lines[@editor_row] ? lines[@editor_row][0, @editor_col] : ''
         after  = lines[@editor_row] ? lines[@editor_row][@editor_col..] || '' : ''
         lines[@editor_row] = before + "\n"
@@ -275,10 +299,21 @@ class Interface
     # Re‑enable keypad for input windows
     @editor_win.keypad(true)
     @input_win.keypad(true)
+
+    # Recompute max test cases
+    @max_test_cases = @table_h - 3
   end
 
   # ADDING A NEW TEST CASE
   def collect_new_case
+    # Check if we have room for more test cases
+    if @test_cases.size >= @max_test_cases
+      @error = "Cannot add more test cases. Maximum #{@max_test_cases} reached. Press Ctrl+D to clear."
+      @output = ""
+      draw_all
+      return
+    end
+
     params = {}   # built up one param at a time as the user fills in the form
  
     @mystery[:param_names].each_with_index do |name, i|
@@ -299,6 +334,7 @@ class Interface
         # can see what they have entered so far
         params.each_with_index do |(pname, pval), j|
           @input_win.setpos(j + 3, 2)
+          # Show the raw string, will convert later for display
           @input_win.addstr("#{pname}: #{pval}".ljust(@width - @width / 2 - 2, ' '))
         end
  
@@ -310,9 +346,9 @@ class Interface
  
         c = @input_win.getch
         case c
-        when 10      then break         # ENTER — accept the current buffer
-        when 127     then buffer.chop!  # BACKSPACE — remove last character
-        when String  then buffer += c if c.ord >= 32   # any printable character
+        when ENTER            then break         # ENTER — accept the current buffer
+        when BACKSPACE        then buffer.chop!  # BACKSPACE — remove last character
+        when String           then buffer += c if c.ord >= 32   # any printable character
         end
       end
  
@@ -389,9 +425,18 @@ class Interface
     case type
     when 'int'   then Int_Primitive.new(val.to_i)
     when 'float' then Float_Primitive.new(val.to_f)
-    when 'bool'  then Boolean_Primitive.new(val.strip == 'true')
+    when 'bool'  then Boolean_Primitive.new(val.strip == 'true' || val.strip == 'True'|| val.strip == 'TRUE')
     else              String_Primitive.new(val.to_s)
     end
+  end
+
+  # Helper that returns the string representation of a parameter value after coercion
+  # Used in draw_table to show the actual value that will be used in evaluation
+  def display_coerced_value(param_name, raw_string)
+    idx = @mystery[:param_names].index(param_name)
+    type = @mystery[:param_types][idx]
+    primitive = transform_to_primitive(raw_string, type)
+    primitive.raw_value.to_s
   end
 
   # RUNS THE REFERENCE IMPLEMENTATION
@@ -469,7 +514,7 @@ class Interface
       @table_win.setpos(i + 3, 0)
  
       # build the row string - param values, then expected, then actual placeholder
-      row = pnames.map { |p| tc[:params][p].to_s.ljust(col_w) }.join('')
+      row = pnames.map { |p| display_coerced_value(p, tc[:params][p]).ljust(col_w) }.join('')
       row += tc[:expected].to_s.ljust(col_w)
       actual = tc[:actual] || '?'
       row += actual.to_s.ljust(col_w)
@@ -506,12 +551,14 @@ class Interface
     @input_win.setpos(4, 1)
     @input_win.addstr("Ctrl+R  run code")
     @input_win.setpos(5, 1)
-    @input_win.addstr("Q       quit")
+    @input_win.addstr("Ctrl+D  clear all cases")
+    @input_win.setpos(6, 1)
+    @input_win.addstr("Ctrl+X  quit")
  
     # mystery function signature so the user knows their variable names and types
-    @input_win.setpos(7, 0)
+    @input_win.setpos(8, 0)   # shifted down to make room for extra line
     @input_win.attron(color_pair(1)) { @input_win.addstr(" Params: #{@mystery[:param_names].join(', ')}") }
-    @input_win.setpos(8, 0)
+    @input_win.setpos(9, 0)
     @input_win.attron(color_pair(1)) { @input_win.addstr(" Types:  #{@mystery[:param_types].join(', ')}") }
   end
 
@@ -523,7 +570,7 @@ class Interface
     # title bar printed on top of the border's top edge
     @editor_win.setpos(0, 2)
     @editor_win.attron(color_pair(3)) do
-      @editor_win.addstr(" Solution Editor  [Ctrl+R]=Run  [Ctrl+A]=Add Case  [Q]=Quit ")
+      @editor_win.addstr(" Solution Editor  [Ctrl+R]=Run  [Ctrl+A]=Add Case  [Ctrl+D]=Clear  [Ctrl+X]=Quit ")
     end
  
     # print each line of the user's code

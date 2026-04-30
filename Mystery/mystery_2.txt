@@ -1,4 +1,3 @@
-int int
-a b
-diff = a - b
-diff
+float float
+x y
+x * y
