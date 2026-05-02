@@ -70,7 +70,7 @@ class Parser
 
   # grammar rules
 
-  # block = statement ";" block
+  # block/program = statement ";" block
   #       | statement
   def block
     stmts = [statement]
@@ -84,6 +84,11 @@ class Parser
 
   # statement = "print" expression
   #           | IDENTIFIER "=" expression
+  #           | "if" expression program else_part "end"
+  #           | "while" expression program "end"
+  #           | for_statement
+  #           | function_statement
+  #           | return_statement
   #           | expression
   def statement
     if has(:print)
@@ -108,6 +113,7 @@ class Parser
     end
   end
 
+  # "if" expression program else_part "end"
   def parse_if
     start_tok = advance
     condition = expression
@@ -123,6 +129,8 @@ class Parser
     then_block = then_stmts.size == 1 ? then_stmts.first : Block.new(then_stmts)
 
     # Else block, optional
+    # else_part = "else" program
+    #           | 
     else_block = nil
     if has(:else)
       advance
@@ -141,6 +149,7 @@ class Parser
           start_tok.start_index, @tokens[@i-1].end_index)
   end
 
+  # "while" expression program "end"
   def parse_while
     start_tok = advance # remember where 'while' started
     condition = expression # parse the condition 
@@ -162,6 +171,7 @@ class Parser
     While.new(condition, body, start_tok.start_index, @tokens[@i-1].end_index)
   end
 
+  # for_statement = "for" IDENTIFIER "in" expression ".." expression program "end"
   def parse_for
     start_tok = advance
     raise "Expected variable name after 'for'" unless has(:identifier)
@@ -187,6 +197,7 @@ class Parser
             start_tok.start_index, @tokens[@i-1].end_index)
   end
 
+  # function_statement = "function" IDENTIFIER "(" parameters ")" program "end"
   def parse_function_def
     start_tok = advance
     raise "Expected function name" unless has(:identifier)
@@ -218,6 +229,7 @@ class Parser
                     start_tok.start_index, @tokens[@i-1].end_index)
   end
 
+  # return_statement = "return" expression
   def parse_return
     start_tok = advance
     value = expression

@@ -379,7 +379,7 @@ class Interface
       total  = @test_cases.size
       @output = "#{passed}/#{total} test(s) passed."
     else
-      # No test cases – just evaluate the user's code to see its output/result
+      # No test cases, just evaluate the user's code to see its output/result
       begin
         # Create a fresh runtime
         rt = Runtime.new
@@ -388,7 +388,7 @@ class Interface
         evaluator = BufferedEvaluator.new(rt)
         result = ast.visit(evaluator)
         @print_output = evaluator.print_buffer
-        # If there’s a result (and not null), optionally show it
+        # If there’s a result and not null, optionally show it
         if result && !result.is_a?(Null_Primitive)
           @output = "Code ran. Result: #{result.raw_value}"
         else
