@@ -372,13 +372,32 @@ class Interface
     @error        = nil
     @print_output = ""   # discard output from any previous run
  
-    update_actual_results
- 
-    if @error.nil?
-      passed  = @test_cases.count { |tc| tc[:actual].to_s == tc[:expected].to_s }
-      total   = @test_cases.size
+    # If there are test cases, evaluate against them and update actual results
+    if @test_cases.any?
+      update_actual_results
+      passed = @test_cases.count { |tc| tc[:actual].to_s == tc[:expected].to_s }
+      total  = @test_cases.size
       @output = "#{passed}/#{total} test(s) passed."
-      # print output is shown on its own row in draw_output, not appended here
+    else
+      # No test cases – just evaluate the user's code to see its output/result
+      begin
+        # Create a fresh runtime
+        rt = Runtime.new
+        tokens = Lexer.new(@user_code).lex
+        ast = Parser.new(tokens).parse
+        evaluator = BufferedEvaluator.new(rt)
+        result = ast.visit(evaluator)
+        @print_output = evaluator.print_buffer
+        # If there’s a result (and not null), optionally show it
+        if result && !result.is_a?(Null_Primitive)
+          @output = "Code ran. Result: #{result.raw_value}"
+        else
+          @output = "Code ran successfully."
+        end
+      rescue => e
+        @error = e.message
+        @output = ""
+      end
     end
  
     draw_all   # force an immediate redraw so the results appear right away

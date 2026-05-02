@@ -7,6 +7,14 @@ class Lexer
     'false' => :false_literal,
     'null'  => :null_literal,
     'print' => :print,
+    'if'       => :if,
+    'else'     => :else,
+    'end'      => :end,      
+    'while'    => :while,
+    'for'      => :for,
+    'in'       => :in,      
+    'function' => :function,
+    'return'   => :return,
   }
 
   TWO_CHAR_OPS = {
@@ -19,6 +27,7 @@ class Lexer
     '!=' => :neq,
     '&&' => :and,
     '||' => :or,
+    '..' => :range,
   }
 
   ONE_CHAR_OPS = {
@@ -38,6 +47,7 @@ class Lexer
     '(' => :lparen,
     ')' => :rparen,
     ';' => :semicolon,
+    ','  => :comma,
   }
 
   def initialize(source)

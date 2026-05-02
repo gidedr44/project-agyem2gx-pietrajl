@@ -64,6 +64,15 @@ class Evaluator
   # Arithmetic Operations
 
   def visit_add(node)
+    left = node.left.visit(self)
+    right = node.right.visit(self)
+
+    # String concatenation
+    if left.is_a?(String_Primitive) && right.is_a?(String_Primitive)
+      return String_Primitive.new(left.raw_value + right.raw_value)
+    end
+
+    # Otherwise, numeric addition
     binary_eval(
       node,
       op: :+,
@@ -394,4 +403,101 @@ class Evaluator
     @runtime.get(node.name) # Runtime now handles the undefined variable check
   end
 
+  def visit_if(node)
+    # Evaluate the condition
+    condition_val = node.condition.visit(self)
+
+    if condition_val.is_a?(Boolean_Primitive) && condition_val.raw_value
+      node.then_block.visit(self)   # condition true, evaluate then part
+    elsif node.else_block
+      node.else_block.visit(self)   # condition false, else provided
+    else
+      Null_Primitive.new            # condition false, no else, return null
+    end
+  end
+
+  def visit_while(node)
+    result = Null_Primitive.new   # default if loop never runs
+    loop do
+      condition_val = node.condition.visit(self)
+      # Break if condition is not true 
+      break unless condition_val.is_a?(Boolean_Primitive) && condition_val.raw_value
+      result = node.body.visit(self)
+    end
+    result    # return value of last iteration
+  end
+
+  def visit_for(node)
+    # Evaluate start and end expressions, must be numeric
+    start_val = node.start_expr.visit(self)
+    end_val = node.end_expr.visit(self)
+    unless start_val.numeric? && end_val.numeric?
+      raise "for loop bounds must be numeric"
+    end
+
+    # Convert to integers
+    start = start_val.raw_value.to_i
+    last  = end_val.raw_value.to_i
+
+    result = Null_Primitive.new
+    (start..last).each do |i|
+      # Bind the loop variable to the current integer
+      @runtime.set(node.var_name, Int_Primitive.new(i))
+      result = node.body.visit(self)
+    end
+    result   # value of the last iteration
+  end
+
+  def visit_function_def(node)
+    # Do NOT evaluate the body – just store the definition in the runtime.
+    @runtime.define_function(node.name, node)
+    Null_Primitive.new
+  end
+
+  def visit_function_call(node)
+    # Look up the function definition from the runtime.
+    func = @runtime.get_function(node.name)
+    raise "Undefined function '#{node.name}'" unless func
+
+    # Create a new runtime for the function's local scope.
+    # This isolates variables inside the function from the outer scope.
+    local_runtime = Runtime.new
+
+    # Bind the parameters: evaluate each argument in the *current* runtime,
+    # then assign the resulting value to the parameter name in the local runtime.
+    func.param_names.each_with_index do |param, idx|
+      arg_val = node.args[idx].visit(self)   # evaluate argument expression
+      local_runtime.set(param, arg_val)
+    end
+
+    # Create a new evaluator with the local runtime and evaluate the function body.
+    evaluator = Evaluator.new(local_runtime)
+    begin
+      result = func.body.visit(evaluator)
+      # If the body finished without a return statement, the result is the last expression's value
+      # if functions without explicit return should return null
+      result.is_a?(Null_Primitive) ? Null_Primitive.new : result
+    rescue ReturnException => e
+      # A 'return' statement threw this exception, extract the returned value
+      e.value
+    end
+  end
+
+  def visit_return(node)
+    val = node.value.visit(self)
+    # Throw the exception to unwind the function call
+    # This is to exit the function early
+    raise ReturnException.new(val)
+  end
+
+end
+
+# This exception is used to the stack when a 'return' statement is executed
+# A controlled jump out of the function, put outside eval class because ruby allows it lol
+class ReturnException < StandardError
+  attr_reader :value
+  def initialize(value)
+    @value = value
+    super("return")   # message not used, but required for StandardError
+  end
 end

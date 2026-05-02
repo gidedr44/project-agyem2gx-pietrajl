@@ -1,9 +1,27 @@
-program = statement ";" program
+program/block = statement ";" program
         | statement
 
 statement = "print" expression
           | IDENTIFIER "=" expression
+          | "if" expression program else_part "end"
+          | "while" expression program "end"
+          | for_statement
+          | function_statement
+          | return_statement
           | expression
+
+else_part = "else" program
+          | 
+
+for_statement = "for" IDENTIFIER "in" expression ".." expression program "end"
+
+function_statement = "function" IDENTIFIER "(" parameters ")" program "end"
+
+parameters = IDENTIFIER "," parameters
+           | IDENTIFIER
+           |
+
+return_statement = "return" expression
 
 expression = level0
 
@@ -60,5 +78,11 @@ levelN = INTEGER
        | "true"
        | "false"
        | "null"
+       | STRING
        | IDENTIFIER
        | "(" expression ")"
+       | IDENTIFIER "(" arguments ")"
+
+arguments = expression "," arguments
+          | expression
+          |

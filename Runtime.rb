@@ -1,6 +1,7 @@
 class Runtime
   def initialize
-    @variables = {}
+    @variables = {}   # variable name - primitive value
+    @functions = {}   # function name - Function def node
   end
 
   def get(name)
@@ -12,5 +13,13 @@ class Runtime
 
   def set(name, value)
     @variables[name] = value
+  end
+
+  def define_function(name, node)
+    @functions[name] = node
+  end
+
+  def get_function(name)
+    @functions[name]
   end
 end

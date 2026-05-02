@@ -1,6 +1,7 @@
 # Nodes.rb
 require_relative 'nodes/BinaryNode'
 require_relative 'nodes/UnaryNode'
+require_relative 'nodes/control_flow'
 
 # Load all consolidated files
 require_relative 'primitives'

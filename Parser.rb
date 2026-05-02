@@ -93,9 +93,135 @@ class Parser
       id_tok = advance   # eat the identifier
       advance            # eat the "="
       Assignment.new(expression, id_tok.text)
+    elsif has(:if)
+      parse_if                
+    elsif has(:while)
+      parse_while
+    elsif has(:for)
+      parse_for
+    elsif has(:function)
+      parse_function_def
+    elsif has(:return)
+      parse_return
     else
       expression
     end
+  end
+
+  def parse_if
+    start_tok = advance
+    condition = expression
+
+    # Then block for statements before 'else' or 'end'
+    then_stmts = []
+    while !has(:else) && !has(:end)
+      then_stmts << statement
+      if has(:semicolon)
+        advance
+      end
+    end
+    then_block = then_stmts.size == 1 ? then_stmts.first : Block.new(then_stmts)
+
+    # Else block, optional
+    else_block = nil
+    if has(:else)
+      advance
+      else_stmts = []
+      while !has(:end)
+        else_stmts << statement
+        if has(:semicolon)
+          advance
+        end
+      end
+      else_block = else_stmts.size == 1 ? else_stmts.first : Block.new(else_stmts)
+    end
+
+    expect(:end)
+    If.new(condition, then_block, else_block,
+          start_tok.start_index, @tokens[@i-1].end_index)
+  end
+
+  def parse_while
+    start_tok = advance # remember where 'while' started
+    condition = expression # parse the condition 
+
+    # Collect body statements until we see the 'end' keyword
+    body_stmts = []
+    while !has(:end)
+      body_stmts << statement # parse one statement like sum = sum + i
+      # Consume semicolon if present, allows multiple statements per line
+      if has(:semicolon)
+        advance
+      end
+    end
+
+    # Build a Block node from the collected statements
+    body = body_stmts.size == 1 ? body_stmts.first : Block.new(body_stmts)
+
+    expect(:end) # ensure the loop is closed with 'end'
+    While.new(condition, body, start_tok.start_index, @tokens[@i-1].end_index)
+  end
+
+  def parse_for
+    start_tok = advance
+    raise "Expected variable name after 'for'" unless has(:identifier)
+    var_name = advance.text
+
+    expect(:in)
+    start_expr = expression
+    expect(:range)        # '..' token
+    end_expr = expression
+
+    body_stmts = []
+    while !has(:end)
+      body_stmts << statement
+      # Consume semicolon if present , also allows multiple statements per line
+      if has(:semicolon)
+        advance
+      end
+    end
+    body = body_stmts.size == 1 ? body_stmts.first : Block.new(body_stmts)
+
+    expect(:end)
+    For.new(var_name, start_expr, end_expr, body,
+            start_tok.start_index, @tokens[@i-1].end_index)
+  end
+
+  def parse_function_def
+    start_tok = advance
+    raise "Expected function name" unless has(:identifier)
+    name = advance.text
+
+    expect(:lparen)
+    param_names = []
+    unless has(:rparen)
+      loop do
+        raise "Expected parameter name" unless has(:identifier)
+        param_names << advance.text
+        break unless has(:comma)
+        advance
+      end
+    end
+    expect(:rparen)
+
+    body_stmts = []
+    while !has(:end)
+      body_stmts << statement
+      if has(:semicolon)
+        advance
+      end
+    end
+    body = body_stmts.size == 1 ? body_stmts.first : Block.new(body_stmts)
+
+    expect(:end)
+    FunctionDef.new(name, param_names, body,
+                    start_tok.start_index, @tokens[@i-1].end_index)
+  end
+
+  def parse_return
+    start_tok = advance
+    value = expression
+    Return.new(value, start_tok.start_index, @tokens[@i - 1].end_index)
   end
 
   # expression = level0
@@ -229,8 +355,26 @@ class Parser
       String_Primitive.new(raw, tok.start_index, tok.end_index)
 
     elsif has(:identifier)
-      advance
-      Variable.new(tok.text, tok.start_index, tok.end_index)
+      id_tok = advance
+      # After reading an identifier, look ahead to see if it's a function call
+      if has(:lparen)
+        # It's a function call! Parse arguments
+        args = []
+        advance # consume '('
+        unless has(:rparen)
+          loop do
+            args << expression
+            break unless has(:comma)
+            advance
+          end
+        end
+        expect(:rparen)
+        FunctionCall.new(id_tok.text, args,
+                        id_tok.start_index, @tokens[@i - 1].end_index)
+      else
+        # Just a variable reference
+        Variable.new(id_tok.text, id_tok.start_index, id_tok.end_index)
+      end
 
     elsif has(:lparen)
       advance # eat "("
