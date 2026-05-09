@@ -463,6 +463,11 @@ class Evaluator
     # This isolates variables inside the function from the outer scope.
     local_runtime = Runtime.new
 
+    # Copy all known function definitions into the local runtime
+    @runtime.all_functions.each do |name, definition|
+      local_runtime.define_function(name, definition)
+    end
+
     # Bind the parameters: evaluate each argument in the *current* runtime,
     # then assign the resulting value to the parameter name in the local runtime.
     func.param_names.each_with_index do |param, idx|

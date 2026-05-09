@@ -22,4 +22,8 @@ class Runtime
   def get_function(name)
     @functions[name]
   end
+
+  def all_functions
+    @functions # just expose the whole hash for copying
+  end
 end
