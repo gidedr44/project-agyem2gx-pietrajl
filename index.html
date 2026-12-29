@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A programming language written in Ruby</title>
+<style>
+  :root { --bg:#f7f6f2; --ink:#1d2321; --dim:#5b6562; --line:#d5d8d2; --panel:#fff; --accent:#0b6b58; --bad:#a52a1f; color-scheme:light dark }
+  @media (prefers-color-scheme:dark) { :root { --bg:#141817; --ink:#e8ebe8; --dim:#9ba6a2; --line:#323a37; --panel:#1c2220; --accent:#5fc9b0; --bad:#ff9384 } }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 system-ui,sans-serif }
+  main { max-width:1080px; margin:0 auto; padding:36px 20px 60px }
+  h1 { font-size:1.9rem; line-height:1.2; margin:0 0 8px; text-wrap:balance }
+  h2 { font-size:1.05rem; margin:36px 0 8px }
+  p { max-width:68ch; margin:0 0 12px } a { color:var(--accent) } .dim { color:var(--dim) }
+  .bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:24px 0 12px }
+  select,button { font:inherit; padding:8px 14px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--ink) }
+  #run { background:var(--accent); border-color:var(--accent); color:var(--bg); font-weight:600; cursor:pointer }
+  #run:disabled { opacity:.55; cursor:default }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+  .cols { display:grid; grid-template-columns:3fr 2fr; gap:14px }
+  .cols > div { min-width:0 }
+  @media (max-width:760px) { .cols { grid-template-columns:1fr } }
+  .label { display:block; font-size:.85rem; color:var(--dim); margin-bottom:4px }
+  textarea,pre { width:100%; height:340px; margin:0; padding:14px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--ink); font:14px/1.6 ui-monospace,Menlo,Consolas,monospace; tab-size:2 }
+  textarea { resize:vertical } pre { overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere }
+  @media (max-width:760px) { pre { height:180px } textarea { font-size:16px } }
+  .err { color:var(--bad) } .res { color:var(--accent) }
+  ul { max-width:68ch; padding-left:20px } code { font:.92em ui-monospace,Menlo,Consolas,monospace }
+</style>
+</head>
+<body>
+<main>
+  <h1>A programming language written in Ruby</h1>
+  <p>This is an interpreter with its own lexer, recursive descent parser and evaluator. Pick an example or write a program, then run it. The project's Ruby code runs right here in your browser.</p>
+  <p class="dim">Built by Gideon Agyemang Prempeh and Julie Pietrak for CS 430 at James Madison University. <a href="https://github.com/gidedr44/project-agyem2gx-pietrajl">Source code</a></p>
+
+  <div class="bar">
+    <label for="example">Example</label>
+    <select id="example"></select>
+    <button id="run" disabled>Loading Ruby…</button>
+    <span class="dim">Ctrl or ⌘ + Enter runs it</span>
+  </div>
+  <div class="cols">
+    <div><label class="label" for="code">Program</label><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>
+    <div><span class="label" id="outlabel">Output</span><pre id="out" role="status" aria-labelledby="outlabel">Loading the Ruby runtime (about 3 MB)…</pre></div>
+  </div>
+
+  <h2>Language notes</h2>
+  <ul>
+    <li>Values are integers, floats, booleans, strings and <code>null</code>. <code>/</code> always gives a float.</li>
+    <li>Put <code>;</code> between top-level statements. Inside a block it's optional.</li>
+    <li><code>if</code>, <code>while</code>, <code>for i in 1..5</code> and <code>function</code> blocks all close with <code>end</code>.</li>
+    <li>Convert numbers with <code>.to_i</code> and <code>.to_f</code>. There are no comments.</li>
+    <li>Functions have their own variables and can call themselves.</li>
+  </ul>
+  <p>The class version runs in a terminal as a puzzle: you see a hidden function's inputs and outputs, and write code that matches it. <a href="grammar/grammar.bnf">Read the full grammar</a></p>
+</main>
+<script>
+const EXAMPLES = {
+  "Factorial (recursion)": `function factorial(n)
+  if n <= 1
+    return 1
+  else
+    return n * factorial(n - 1)
+  end
+end;
+
+for i in 1..10
+  print factorial(i)
+end`,
+  "FizzBuzz": `for i in 1..20
+  if i % 15 == 0
+    print "FizzBuzz"
+  else
+    if i % 3 == 0
+      print "Fizz"
+    else
+      if i % 5 == 0
+        print "Buzz"
+      else
+        print i
+      end
+    end
+  end
+end`,
+  "Fibonacci (while loop)": `a = 0;
+b = 1;
+while a < 500
+  print a;
+  next_one = a + b;
+  a = b;
+  b = next_one
+end`,
+  "Operators and types": `print 2 ** 10;
+print 7 / 2;
+print (7 / 2).to_i;
+print 6 & 3 | 8;
+print 1 << 5;
+print !(3 > 4) && true;
+"Hello, " + "world"`,
+  "An error message": `total = 5;
+print total + "five"`,
+};
+const $ = (id) => document.getElementById(id);
+const LIMIT = 8000;
+let worker, timer, ready = false;
+
+function show(parts) {
+  $("out").replaceChildren(...parts.filter(([t]) => t).map(([text, cls]) => {
+    const s = document.createElement("span"); s.textContent = text; if (cls) s.className = cls; return s;
+  }));
+}
+function idle() { ready = true; $("run").disabled = false; $("run").textContent = "Run"; }
+function start(first) {
+  ready = false; $("run").disabled = true; $("run").textContent = "Loading Ruby…";
+  worker = new Worker("playground-worker.js", { type: "module" });
+  worker.onmessage = ({ data }) => {
+    if (data.type === "ready") { idle(); if (first) run(); return; }
+    if (data.type === "failed") { $("run").textContent = "Unavailable"; show([["The Ruby runtime didn't load. Check your connection and refresh the page.\n" + data.message, "err"]]); return; }
+    clearTimeout(timer);
+    show(data.status === "ok"
+      ? [[data.output], [data.result && "=> " + data.result, "res"], [!data.output && !data.result && "Ran with no output.", "res"]]
+      : [[data.output], ["Error: " + data.result, "err"]]);
+    if (data.broken) { worker.terminate(); start(false); } else idle();
+  };
+  worker.onerror = () => { $("run").textContent = "Unavailable"; show([["The Ruby runtime didn't load. Try a current version of Chrome, Firefox or Safari.", "err"]]); };
+}
+function run() {
+  if (!ready) return;
+  ready = false; $("run").disabled = true; $("run").textContent = "Running…";
+  timer = setTimeout(() => {
+    worker.terminate();
+    show([["Stopped after 8 seconds. Check for a loop that never ends.", "err"]]);
+    start(false);
+  }, LIMIT);
+  worker.postMessage($("code").value);
+}
+for (const name of Object.keys(EXAMPLES)) $("example").add(new Option(name));
+$("code").value = Object.values(EXAMPLES)[0];
+$("example").onchange = () => { $("code").value = EXAMPLES[$("example").value]; run(); };
+$("run").onclick = run;
+$("code").onkeydown = (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); } };
+start(true);
+</script>
+</body>
+</html>
